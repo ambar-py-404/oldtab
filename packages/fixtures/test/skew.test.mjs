@@ -44,6 +44,14 @@ for (const [domain, golden] of Object.entries(goldens)) {
     const defaultWitness = golden.rows[2].witness.payload;
     const preference = defaultWitness.pointer.slice(1);
     const choice = defaultWitness.request.body[preference];
+    const omission = golden.rows[0].witness.payload;
+    const nested = golden.rows[1].witness.payload;
+    const nameField = omission.edit[0].path.slice(1);
+    const addressField = nested.pointer.split('/')[1];
+    assert.deepEqual(baseline.read(omission.before, 'v1').fields, { [nameField]: 'Ada' });
+    assert.deepEqual(baseline.read(nested.before, 'v1').fields, { [addressField]: { street: 'Oak' } });
+    assert.deepEqual(baseline.read(nested.before, 'v2').fields, nested.before);
+    assert.equal(baseline.read(defaultWitness.before, 'v1').fields[preference], choice);
     for (const [index, kind] of ['omit', 'nested', 'default'].entries()) {
       const fresh = auditResult.cases.find((result) => result.caseId === name + '-' + kind + '-fresh');
       assert.equal(fresh.verdict, 'pass');

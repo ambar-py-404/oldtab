@@ -1,15 +1,32 @@
-import { canonicalize, replay, sha256 } from '@oldtab/core';
+import { audit, canonicalize, replay, sha256 } from '@oldtab/core';
+import type { AuditReport } from '@oldtab/core';
 import {
-  baselineOrderAdapter, customOrderCaseId, customOrderContract, repairedOrderAdapter, saveOrderInstruction,
+  baselineOrderAdapter, customOrderCaseId, customOrderContract, naiveDemoAdapter,
+  repairedOrderAdapter, saveOrderInstruction, suites,
 } from '@oldtab/fixtures';
-import type { LabCommand, LabResponse } from './protocol.js';
+import type { WorkbenchCommand, WorkbenchResponse } from './protocol.js';
 
-function send(response: LabResponse): void {
+const adapters = { baseline: baselineOrderAdapter, naive: naiveDemoAdapter, repaired: repairedOrderAdapter };
+
+function send(response: WorkbenchResponse): void {
   self.postMessage(response);
 }
 
-self.addEventListener('message', async ({ data }: MessageEvent<LabCommand>) => {
+async function evidence(report: AuditReport) {
+  return { report, canonical: canonicalize(report), digest: await sha256(report) };
+}
+
+self.addEventListener('message', async ({ data }: MessageEvent<WorkbenchCommand>) => {
   try {
+    if (data.action === 'matrix') {
+      const adapter = adapters[data.policy];
+      const runs = await Promise.all(data.domains.map(async (domain) => ({
+        domain, policy: data.policy, ...await evidence(await audit(suites[domain], adapter)),
+      })));
+      send({ action: 'matrix-result', runs });
+      return;
+    }
+
     const stored = data.action === 'replay' && data.policy === 'repaired'
       ? data.instruction
       : saveOrderInstruction(data.previous, data.instruction).deliveryInstructions;
@@ -19,13 +36,14 @@ self.addEventListener('message', async ({ data }: MessageEvent<LabCommand>) => {
       return;
     }
 
-    const adapter = data.policy === 'baseline' ? baselineOrderAdapter : repairedOrderAdapter;
-    const contract = customOrderContract(stored);
-    const report = await replay(contract, adapter, customOrderCaseId);
+    const report = await replay(customOrderContract(stored), adapters[data.policy], customOrderCaseId);
     send({ action: 'result', run: {
-      policy: data.policy, instruction: stored, report, canonical: canonicalize(report), digest: await sha256(report),
+      policy: data.policy, instruction: stored, ...await evidence(report),
     } });
   } catch (error) {
-    send({ action: 'error', message: error instanceof Error ? error.message : String(error) });
+    send({
+      action: 'error', scope: data.action === 'matrix' ? 'matrix' : 'lab',
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 });

@@ -18,7 +18,8 @@ function httpStatus(value: unknown): value is number {
 }
 
 function validateCase(value: unknown): value is AuditCase {
-  return isObject(value) && nonempty(value.id) && nonempty(value.clientVersion) && nonempty(value.serverVersion)
+  return isObject(value) && nonempty(value.id) && (value.domain === undefined || nonempty(value.domain))
+    && nonempty(value.clientVersion) && nonempty(value.serverVersion)
     && httpStatus(value.expectedStatus) && isObject(value.seed) && Array.isArray(value.edit)
     && value.edit.every((edit: unknown) => isObject(edit) && nonempty(edit.path)
       && ((edit.op === 'set' && Object.hasOwn(edit, 'value'))
@@ -45,7 +46,7 @@ export function validateContract(input: unknown): AuditContract {
   for (const testCase of value.cases) {
     if (!validateCase(testCase)) throw new TypeError('Invalid audit case');
     addId(testCase.id);
-    const key = canonicalize([testCase.seed, testCase.clientVersion, testCase.serverVersion, testCase.edit]);
+    const key = canonicalize([testCase.domain ?? value.domain, testCase.seed, testCase.clientVersion, testCase.serverVersion, testCase.edit]);
     if (inputs.has(key)) throw new TypeError('Duplicate case input: ' + testCase.id);
     inputs.add(key);
   }
@@ -166,7 +167,7 @@ async function run(contract: AuditContract, adapter: OldTabAdapter, caseId?: str
       const requestBytes = failures.length ? canonicalBytes(execution.request).length : 0;
       const entries = await Promise.all(failures.map(async (failure) => {
         const payload: WitnessPayload = {
-          formatVersion: 'oldtab-witness/1', domain: validated.domain, caseId: testCase.id, contractSha256,
+          formatVersion: 'oldtab-witness/1', domain: testCase.domain ?? validated.domain, caseId: testCase.id, contractSha256,
           clientVersion: testCase.clientVersion, serverVersion: testCase.serverVersion, edit: testCase.edit,
           request: execution.request, status: execution.status, before: execution.before, after: execution.after,
           ...failure,

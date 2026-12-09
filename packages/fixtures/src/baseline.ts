@@ -1,3 +1,4 @@
-import { orderAdapter } from './order.js';
+import { createDemoAdapter } from './adapter.js';
+import { baselinePolicy } from './policy.js';
 
-export default orderAdapter(false);
+export default createDemoAdapter(baselinePolicy);

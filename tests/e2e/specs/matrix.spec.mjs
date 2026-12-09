@@ -56,8 +56,12 @@ test('runs both domains and inspects the selected scope and its pinned smallest 
   await expect(inspector.getByLabel('Witness SHA-256')).toHaveText(goldens.billing.rows[3].witness.sha256);
   await expect(inspector.getByLabel('Request payload')).toContainText('"invoiceEmail": ""');
   await expect(inspector.getByLabel('Failed cases')).toHaveText('2');
-  await page.getByRole('button', { name: 'Nested partial wipe' }).click();
+  await page.getByRole('row', { name: /Nested partial wipe/ }).getByText('Pass', { exact: true }).click();
   await expect(inspector).toContainText('All cases in this class passed.');
+  await page.getByRole('button', { name: 'Deliberate clear' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByLabel('Witness pointer')).toHaveText('/invoiceEmail');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
 test('production browser bytes match the real CLI for both domains under all three policies', async ({ page, baseURL }) => {

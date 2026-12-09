@@ -1,3 +1,4 @@
-import { orderAdapter } from './order.js';
+import { createDemoAdapter } from './adapter.js';
+import { referencePolicy } from './policy.js';
 
-export default orderAdapter(true);
+export default createDemoAdapter(referencePolicy);

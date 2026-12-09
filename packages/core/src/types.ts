@@ -6,6 +6,7 @@ export type SemanticEdit =
 
 export interface AuditCase {
   readonly id: string;
+  readonly domain?: string;
   readonly clientVersion: string;
   readonly serverVersion: string;
   readonly expectedStatus: number;

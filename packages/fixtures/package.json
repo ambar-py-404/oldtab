@@ -11,6 +11,9 @@
     "./baseline": {
       "import": "./dist/baseline.js"
     },
+    "./naive": {
+      "import": "./dist/naive.js"
+    },
     "./repaired": {
       "import": "./dist/repaired.js"
     }

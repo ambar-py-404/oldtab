@@ -1,20 +1,37 @@
 import type { AuditReport } from '@oldtab/core';
 
-export type Policy = 'baseline' | 'repaired';
+export const domainNames = { order: 'E-commerce Order', billing: 'User Billing Profile' } as const;
+export const policyNames = {
+  baseline: 'Baseline', naive: 'Naive empty-value trap', repaired: 'Verified reference',
+} as const;
 
-export type LabCommand =
+export type Domain = keyof typeof domainNames;
+export type Policy = keyof typeof policyNames;
+type LabPolicy = Exclude<Policy, 'naive'>;
+
+export type WorkbenchCommand =
   | { action: 'save'; previous: string; instruction: string }
-  | { action: 'replay'; policy: Policy; previous: string; instruction: string };
+  | { action: 'replay'; policy: LabPolicy; previous: string; instruction: string }
+  | { action: 'matrix'; domains: readonly Domain[]; policy: Policy };
 
-export interface LabRun {
+export interface ReportEvidence {
   policy: Policy;
-  instruction: string;
   report: AuditReport;
   canonical: string;
   digest: string;
 }
 
-export type LabResponse =
+export interface LabRun extends ReportEvidence {
+  policy: LabPolicy;
+  instruction: string;
+}
+
+export interface MatrixRun extends ReportEvidence {
+  domain: Domain;
+}
+
+export type WorkbenchResponse =
   | { action: 'saved'; instruction: string }
   | { action: 'result'; run: LabRun }
-  | { action: 'error'; message: string };
+  | { action: 'matrix-result'; runs: MatrixRun[] }
+  | { action: 'error'; scope: 'lab' | 'matrix'; message: string };

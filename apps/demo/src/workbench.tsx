@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CaseExecution } from '@oldtab/core';
-import type { LabCommand, LabResponse, LabRun } from './protocol.js';
+import { Code } from './code.js';
+import { FailureMatrix } from './failure-matrix.js';
+import type { SelectedClass } from './failure-matrix.js';
+import { domainNames, policyNames } from './protocol.js';
+import type { Domain, LabRun, MatrixRun, Policy, ReportEvidence, WorkbenchCommand, WorkbenchResponse } from './protocol.js';
 
 const views = [
   { route: 'lab', title: 'Live Skew Lab' },
@@ -25,17 +29,12 @@ function instructionText(value: unknown): string {
   return typeof value === 'string' ? value || 'Empty string' : value === null ? 'Null' : 'Field absent';
 }
 
-function Code({ title, data }: { title: string; data: unknown }) {
-  return <figure className="code"><figcaption>{title}</figcaption>
-    <pre aria-label={title}>{JSON.stringify(data, null, 2)}</pre>
-  </figure>;
-}
 
 function PanelTitle({ version, children }: { version: string; children: ReactNode }) {
   return <div className="panel-heading"><h2>{children}</h2><span className="version">{version}</span></div>;
 }
 
-function Evidence({ run }: { run: LabRun | undefined }) {
+function Evidence({ run }: { run: ReportEvidence | undefined }) {
   const [download, setDownload] = useState<string>();
   useEffect(() => {
     if (!run) return;
@@ -43,7 +42,7 @@ function Evidence({ run }: { run: LabRun | undefined }) {
     setDownload(url);
     return () => URL.revokeObjectURL(url);
   }, [run]);
-  if (!run) return <p className="empty">Run a custom replay in the Live Skew Lab to collect evidence.</p>;
+  if (!run) return <p className="empty">Run a custom replay in the Live Skew Lab or a frozen suite in the Failure Matrix to collect evidence.</p>;
   const witness = run.report.smallest.overall;
   return <article className="panel auxiliary">
     <h2>Canonical report</h2>
@@ -64,6 +63,12 @@ export function App() {
   const [baseline, setBaseline] = useState<LabRun>();
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
+  const [matrixDomain, setMatrixDomain] = useState<Domain>('order');
+  const [matrixPolicy, setMatrixPolicy] = useState<Policy>('baseline');
+  const [selectedClass, setSelectedClass] = useState<SelectedClass>('omission');
+  const [matrixRuns, setMatrixRuns] = useState<Partial<Record<Policy, Partial<Record<Domain, MatrixRun>>>>>({});
+  const [matrixNotice, setMatrixNotice] = useState('');
+  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix'>('lab');
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
@@ -77,22 +82,34 @@ export function App() {
   useEffect(() => {
     const active = new Worker(new URL('./run.worker.ts', import.meta.url), { type: 'module' });
     worker.current = active;
-    active.onmessage = ({ data }: MessageEvent<LabResponse>) => {
+    active.onmessage = ({ data }: MessageEvent<WorkbenchResponse>) => {
       setPending(false);
       if (data.action === 'saved') {
         setStored(data.instruction);
         setNotice('Delivery instruction saved in Today’s Tab.');
       } else if (data.action === 'result') {
         setRun(data.run);
+        setEvidenceScope('lab');
         setStored(data.run.instruction);
         if (data.run.policy === 'baseline') setBaseline(data.run);
         const result = data.run.report.cases[0];
         if (result?.verdict === 'error') setNotice(result.error);
-      } else setNotice(data.message);
+      } else if (data.action === 'matrix-result') {
+        const policy = data.runs[0]!.policy;
+        setMatrixRuns((prior) => ({
+          ...prior, [policy]: { ...prior[policy], ...Object.fromEntries(data.runs.map((result) => [result.domain, result])) },
+        }));
+        setEvidenceScope('matrix');
+        const scope = data.runs.length === 2 ? 'Both domains' : domainNames[data.runs[0]!.domain];
+        setMatrixNotice(scope + ' finished · ' + policyNames[policy]);
+      } else if (data.scope === 'matrix') setMatrixNotice(data.message);
+      else setNotice(data.message);
     };
     active.onerror = () => {
       setPending(false);
-      setNotice('The verifier could not run. Reload the workbench to try again.');
+      const message = 'The verifier could not run. Reload the workbench to try again.';
+      setNotice(message);
+      setMatrixNotice(message);
     };
     return () => {
       worker.current = null;
@@ -100,13 +117,16 @@ export function App() {
     };
   }, []);
 
-  function dispatch(command: LabCommand) {
+  function dispatch(command: WorkbenchCommand) {
     if (!worker.current || pending) return;
     setPending(true);
-    setNotice('');
+    if (command.action === 'matrix') setMatrixNotice('');
+    else setNotice('');
     worker.current.postMessage(command);
   }
 
+  const matrixRun = matrixRuns[matrixPolicy]?.[matrixDomain];
+  const showMatrix = route === 'matrix' || (route === 'evidence' && evidenceScope === 'matrix');
   const repaired = run?.policy === 'repaired';
   const result = execution(run);
   const before = execution(baseline);
@@ -133,8 +153,14 @@ export function App() {
     </header>
 
     <main id="workbench" tabIndex={-1} ref={main}>
-      <div className="context"><span className="indicator" />Order <span className="divider">/</span> Custom one-case replay
-        {run && <><span className="divider">/</span> {repaired ? 'Retain omitted fields' : 'Baseline'} · {run.report.verdict}</>}
+      <div className="context"><span className="indicator" />
+        {showMatrix ? <>
+          {domainNames[matrixDomain]} <span className="divider">/</span> Frozen suite
+          <span className="divider">/</span> {policyNames[matrixPolicy]}{matrixRun && ' · ' + matrixRun.report.verdict}
+        </> : <>
+          Order <span className="divider">/</span> Custom one-case replay
+          {run && <><span className="divider">/</span> {repaired ? 'Retain omitted fields' : 'Baseline'} · {run.report.verdict}</>}
+        </>}
       </div>
       <h1>{views.find((view) => view.route === route)?.title}</h1>
 
@@ -194,14 +220,14 @@ export function App() {
         </details>
       </>}
 
-      {route === 'matrix' && <section className="panel auxiliary">
-        <h2>Order · omission</h2>
-        {run ? <table><thead><tr><th scope="col">Policy</th><th scope="col">Executed</th><th scope="col">Verdict</th></tr></thead>
-          <tbody>
-            {baseline && <tr><th scope="row">Baseline</th><td>{baseline.report.counts.executed}</td><td>{baseline.report.verdict}</td></tr>}
-            {repaired && <tr><th scope="row">Retain omitted fields</th><td>{run.report.counts.executed}</td><td>{run.report.verdict}</td></tr>}
-          </tbody></table> : <p>Run the Order omission case in the Live Skew Lab to populate the matrix.</p>}
-      </section>}
+      {route === 'matrix' && <FailureMatrix
+        domain={matrixDomain} policy={matrixPolicy} selected={selectedClass}
+        onDomain={(domain) => { setMatrixDomain(domain); setEvidenceScope('matrix'); setMatrixNotice(''); }}
+        onPolicy={(policy) => { setMatrixPolicy(policy); setEvidenceScope('matrix'); setMatrixNotice(''); }}
+        onSelect={(selection) => { setSelectedClass(selection); setEvidenceScope('matrix'); }}
+        onRun={(both) => dispatch({ action: 'matrix', domains: both ? ['order', 'billing'] : [matrixDomain], policy: matrixPolicy })}
+        pending={pending} notice={matrixNotice} run={matrixRun}
+      />}
 
       {route === 'repair' && <section className="panel auxiliary">
         <h2>Retain omitted fields</h2>
@@ -214,8 +240,8 @@ export function App() {
         {!baseline && <p>Run the baseline in the Live Skew Lab to capture the starting record.</p>}
       </section>}
 
-      {route === 'evidence' && <Evidence run={run} />}
+      {route === 'evidence' && <Evidence run={evidenceScope === 'matrix' ? matrixRun : run} />}
     </main>
-    <footer><span>Old Tab</span><span>Order verification workbench</span></footer>
+    <footer><span>Old Tab</span><span>Version skew workbench</span></footer>
   </>;
 }

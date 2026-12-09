@@ -1,0 +1,204 @@
+{
+  "domain": "Billing",
+  "cases": [
+    {
+      "id": "Billing-omit",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "invoiceEmail": "billing@example.test"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingName",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Billing-omit-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "invoiceEmail": "billing@example.test"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingName",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Billing-nested",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingAddress": {
+          "street": "Oak",
+          "taxId": "TEST-7"
+        }
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingAddress/street",
+          "value": "Elm"
+        }
+      ]
+    },
+    {
+      "id": "Billing-nested-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingAddress": {
+          "street": "Oak",
+          "taxId": "TEST-7"
+        }
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingAddress/street",
+          "value": "Elm"
+        }
+      ]
+    },
+    {
+      "id": "Billing-default",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "statementDelivery": "email"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingName",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Billing-default-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "statementDelivery": "email"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/billingName",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Billing-default-explicit",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "statementDelivery": "email"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/statementDelivery",
+          "value": "paper"
+        }
+      ]
+    },
+    {
+      "id": "Billing-default-noop",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "billingName": "Ada",
+        "statementDelivery": "paper"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/statementDelivery",
+          "value": "paper"
+        }
+      ]
+    },
+    {
+      "id": "Billing-clear-empty",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "invoiceEmail": "billing@example.test"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/invoiceEmail",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": "Billing-clear-null",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "invoiceEmail": "billing@example.test"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/invoiceEmail",
+          "value": null
+        }
+      ]
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "Billing-omit-legacy-write",
+      "reason": "v1 cannot set invoiceEmail"
+    },
+    {
+      "id": "Billing-nested-legacy-write",
+      "reason": "v1 cannot set billingAddress.taxId"
+    },
+    {
+      "id": "Billing-default-legacy-write",
+      "reason": "v1 cannot explicitly set statementDelivery"
+    },
+    {
+      "id": "Billing-clear-legacy-empty",
+      "reason": "v1 cannot write an empty invoiceEmail"
+    },
+    {
+      "id": "Billing-clear-legacy-null",
+      "reason": "v1 cannot write null to invoiceEmail"
+    }
+  ],
+  "legacyDefaults": {
+    "v1": {
+      "statementDelivery": "paper"
+    }
+  }
+}

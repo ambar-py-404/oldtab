@@ -1,0 +1,204 @@
+{
+  "domain": "Order",
+  "cases": [
+    {
+      "id": "Order-omit",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Order-omit-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Order-nested",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "shippingAddress": {
+          "street": "Oak",
+          "gateCode": "G7"
+        }
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/shippingAddress/street",
+          "value": "Elm"
+        }
+      ]
+    },
+    {
+      "id": "Order-nested-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "shippingAddress": {
+          "street": "Oak",
+          "gateCode": "G7"
+        }
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/shippingAddress/street",
+          "value": "Elm"
+        }
+      ]
+    },
+    {
+      "id": "Order-default",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryPreference": "scheduled"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Order-default-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryPreference": "scheduled"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Order-default-explicit",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryPreference": "scheduled"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/deliveryPreference",
+          "value": "standard"
+        }
+      ]
+    },
+    {
+      "id": "Order-default-noop",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryPreference": "standard"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/deliveryPreference",
+          "value": "standard"
+        }
+      ]
+    },
+    {
+      "id": "Order-clear-empty",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/deliveryInstructions",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": "Order-clear-null",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/deliveryInstructions",
+          "value": null
+        }
+      ]
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "Order-omit-legacy-write",
+      "reason": "v1 cannot set deliveryInstructions"
+    },
+    {
+      "id": "Order-nested-legacy-write",
+      "reason": "v1 cannot set shippingAddress.gateCode"
+    },
+    {
+      "id": "Order-default-legacy-write",
+      "reason": "v1 cannot explicitly set deliveryPreference"
+    },
+    {
+      "id": "Order-clear-legacy-empty",
+      "reason": "v1 cannot write an empty deliveryInstructions"
+    },
+    {
+      "id": "Order-clear-legacy-null",
+      "reason": "v1 cannot write null to deliveryInstructions"
+    }
+  ],
+  "legacyDefaults": {
+    "v1": {
+      "deliveryPreference": "standard"
+    }
+  }
+}
