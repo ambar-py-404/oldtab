@@ -1,0 +1,30 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "paths": {
+      "@oldtab/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@oldtab/fixtures": [
+        "./packages/fixtures/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "packages/*/src",
+    "apps/*/src",
+    "tests/e2e/src"
+  ]
+}

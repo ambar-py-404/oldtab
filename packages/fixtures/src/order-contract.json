@@ -1,0 +1,40 @@
+{
+  "domain": "Order",
+  "cases": [
+    {
+      "id": "Order-omit",
+      "clientVersion": "v1",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    },
+    {
+      "id": "Order-omit-fresh",
+      "clientVersion": "v2",
+      "serverVersion": "v2",
+      "expectedStatus": 200,
+      "seed": {
+        "recipient": "Ada",
+        "deliveryInstructions": "Use side door"
+      },
+      "edit": [
+        {
+          "op": "set",
+          "path": "/recipient",
+          "value": "Bea"
+        }
+      ]
+    }
+  ],
+  "exclusions": []
+}

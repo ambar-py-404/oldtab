@@ -7,10 +7,19 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./baseline": {
+      "import": "./dist/baseline.js"
+    },
+    "./repaired": {
+      "import": "./dist/repaired.js"
     }
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@oldtab/core": "0.0.0"
   }
 }

@@ -14,12 +14,17 @@
     "tests/e2e"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces",
-    "test": "node --test",
-    "build": "npm run build --workspaces",
-    "verify": "npm run typecheck && npm test && npm run build"
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "npm run build:node && npm run test:node",
+    "build": "npm run build:node && npm run build -w @oldtab/demo",
+    "verify": "npm run typecheck && npm run build && npm run test:node && npm run test:e2e",
+    "build:node": "npm run build -w @oldtab/core -w @oldtab/fixtures -w @oldtab/cli -w @oldtab/e2e",
+    "test:node": "node --test",
+    "test:e2e": "playwright test --project=chromium-desktop --project=chromium-mobile"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
     "typescript": "5.9.3"
   }
 }

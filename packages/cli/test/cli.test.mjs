@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-const entry = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const entry = fileURLToPath(new URL('../bin/oldtab.mjs', import.meta.url));
 const base = new URL('../../fixtures/dist/baseline.js', import.meta.url);
 const fixed = new URL('../../fixtures/dist/repaired.js', import.meta.url);
 const fixture = fileURLToPath(new URL('../../fixtures/src/order-contract.json', import.meta.url));
@@ -21,7 +20,7 @@ test('audit writes one canonical JSON document and exits 1 for a completed failu
   const report = JSON.parse(result.stdout);
   assert.equal(report.verdict, 'fail');
   assert.equal(report.smallest.overall.payload.status, 200);
-  assert.equal(result.stdout.split('\n').length, 2);
+  assert.equal(result.stdout.includes('\n'), false);
 });
 
 test('replay loads adapter and contract paths containing spaces and URL characters', () => {

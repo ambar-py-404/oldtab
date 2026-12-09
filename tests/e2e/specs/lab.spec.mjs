@@ -1,4 +1,3 @@
-
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,12 +19,12 @@ test('shows a 200 clobber and a repaired replay with identical CLI and browser b
     else { unexpected.push(route.request().url()); await route.abort(); }
   });
 
-  await page.goto('./#/lab');
   const start = Date.now();
+  await page.goto('./#/lab');
   await page.getByRole('textbox', { name: 'Delivery instruction' }).fill(note);
   await page.getByRole('button', { name: 'Save from Yesterday’s Tab' }).click();
   await expect(page.getByRole('status')).toContainText('200 OK');
-  await expect(page.locator('del').getByText(note, { exact: true })).toBeVisible();
+  await expect(page.locator('del').filter({ hasText: note })).toBeVisible();
   expect(Date.now() - start).toBeLessThan(15_000);
   await page.getByText('Inspect request and storage', { exact: true }).click();
   await expect(page.getByLabel('Request payload')).toContainText('"recipient": "Bea"');
@@ -62,8 +61,8 @@ test('shows a 200 clobber and a repaired replay with identical CLI and browser b
         expect(error.status).toBe(1);
         cliBytes = error.stdout;
       }
-      expect(cliBytes.subarray(-1).toString()).toBe('\n');
-      expect(browserBytes.equals(cliBytes.subarray(0, -1))).toBe(true);
+
+      expect(browserBytes.equals(cliBytes)).toBe(true);
       await expect(page.getByLabel('Report SHA-256')).toHaveText(createHash('sha256').update(browserBytes).digest('hex'));
       if (policy === 'baseline') await page.getByRole('link', { name: 'Live Skew Lab' }).click();
     }

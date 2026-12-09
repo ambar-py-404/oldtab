@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -93,7 +92,7 @@ test('rejects invalid contracts and records exclusion and execution error counts
   await assert.rejects(core.replay(contract(), broken, 'missing'), /unknown/i);
   await assert.rejects(core.audit(contract([scenario({ edit: [{ op: 'set', path: '/~2', value: 0 }] })]), broken), /pointer/i);
   const result = await core.audit(contract([
-    scenario(), scenario({ id: 'error' }),
+    scenario(), scenario({ id: 'error', seed: { recipient: 'Ada' } }),
   ], [{ id: 'excluded', reason: 'incompatible versions' }]), adapter(() => ({ status: 200, record: { bad: undefined } })));
   assert.equal(result.verdict, 'error');
   assert.deepEqual(result.counts, { enumerated: 3, executed: 2, passed: 0, failed: 0, errors: 2, excluded: 1 });
@@ -133,4 +132,16 @@ test('classifies nested wipe, synthesized defaults and both explicit clears', as
     const result = await core.replay(input, adapter(({ record }) => ({ status: 200, record }), () => request({ deliveryInstructions: value })), 'clear-' + index);
     assert.ok(result.smallest.byClass['deliberate-clear']);
   }
+});
+
+
+test('ranking counts the added leaf and all deleted leaves when replacing a subtree', async () => {
+  const input = contract([
+    scenario({ id: 'A-replaces', seed: { a: 0, extra: { x: 0, y: 0 }, recipient: 'Ada' } }),
+    scenario({ id: 'B-removes', seed: { a: 0, extra: { x: 0, y: 0 }, recipient: 'Ann' } }),
+  ]);
+  const result = await core.audit(input, adapter(({ record }) => ({
+    status: 200, record: { extra: record.recipient === 'Ada' ? false : {}, recipient: 'Bea' },
+  })));
+  assert.equal(result.smallest.overall.payload.caseId, 'B-removes');
 });
