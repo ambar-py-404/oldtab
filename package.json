@@ -1,0 +1,25 @@
+{
+  "name": "oldtab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/fixtures",
+    "packages/cli",
+    "apps/demo",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "node --test",
+    "build": "npm run build --workspaces",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

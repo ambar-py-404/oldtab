@@ -2,7 +2,7 @@
 
 ## 1. Live demo and release links
 
-Stage at review: first half of Slice 0, documentation only. Public repo: [pending URL]. Pages lab: [pending URL]. Runnable release: [pending tag and URL]. Release verification: [pending Actions run].
+Stage at review: Slice 0 workspace scaffold verified on Windows. Public repo: [pending URL]. Pages lab: [pending URL]. Runnable release: [pending tag and URL]. Release verification: [pending Actions run].
 
 ## 2. Rubric-to-evidence index
 
@@ -10,7 +10,7 @@ Stage at review: first half of Slice 0, documentation only. Public repo: [pendin
 |---|---|---|
 | Lifecycle coverage and depth · 30 | Discovery comparison, approved architecture, implementation commits, review findings, release run | Discovery and planning summarized below |
 | Codex capability use and fit · 25 | Structured proposals, verifier rejection and verified repair | Contract specified |
-| Model and reasoning discipline · 20 | Stage ledger, selection rationale, observed escalations and outcomes | Attribution fields pending |
+| Model and reasoning discipline · 20 | Stage ledger, selection rationale, observed escalations and outcomes | Scaffolding switch recorded below, with effective settings unavailable |
 | Working result and craft · 15 | Release URL, cold-load walkthrough, CLI/browser byte parity | Acceptance criteria specified |
 | Problem and originality · 10 | Successful save losing a user value across versions; two independent domains and a deliberate clear | Hand-checked cases in [SPEC.md](../SPEC.md) |
 
@@ -20,8 +20,8 @@ Stage at review: first half of Slice 0, documentation only. Public repo: [pendin
 |---|---|---|---|
 | 0 · Discovery | Compared Old Tab, Last Cent, Skipped Check and Second Import with Flakehunt. Selected Old Tab for a visible storage failure and a bounded independent verification oracle. ECC product-lens and deep-research informed the comparison. | [fill associated commit if one exists, otherwise use chat reference] | [fill path under docs/evidence/] |
 | 1 · Planning | Approved Node 24 ESM workspaces, shared verifier, Order and Billing adapters, four failure classes, bounded repair loop and four Pages views. Follow-up decision locks the Git root to D:\oldtab and browser CI to Chromium desktop/mobile. | [fill planning record or associated commit] | [fill path under docs/evidence/] |
-| Slice 0a · Specification | Authored the documentation contract and initial evidence ledger using ECC contract-first and delivery-gate guidance. Review pending. | [fill documentation commit] | [fill path under docs/evidence/] |
-| Slice 0b · Mechanical scaffolding | Scheduled after document review | [pending] | [pending] |
+| Slice 0a · Contract lock | Locked the specification, repository rules, README and initial evidence ledger. ECC contract-first and delivery-gate informed the documentation. | `fa66464` | [fill path under docs/evidence/] |
+| Slice 0b · Mechanical scaffolding | Created five strict TypeScript ESM workspaces and a single root npm lockfile. Verified installation, typechecking, compilation and ESM imports on Windows. | This scaffold commit, based on `fa66464` | Commands and exit codes below |
 
 ## 4. Model and effort ledger
 
@@ -30,7 +30,7 @@ Stage at review: first half of Slice 0, documentation only. Public repo: [pendin
 | 0 discovery | [fill exact ID] | [fill actual] | Compare feasibility, prior art and judging criteria | [fill screenshot or run reference] |
 | 1 planning | [fill exact ID] | [fill actual] | Resolve adapter, oracle and evidence boundaries | [fill screenshot or run reference] |
 | Slice 0a specification | [fill exact ID] | [confirm actual; high requested] | Hand-check field presence, intentional clears and repair acceptance | [fill run reference] |
-| Slice 0b scaffolding | [pending actual ID] | [pending actual; low planned] | Record model switch and outcome after running mechanical gates | [pending] |
+| Slice 0b scaffolding | unavailable | unavailable (low requested) | Deliberately switched the requested effort from high for semantic specification to low for bounded workspace scaffolding. All five workspaces typechecked and compiled. | Slice 0b workspace scaffolding chat. Input `fa66464`, output this scaffold commit. Usage unavailable. |
 
 For new entries include command or chat reference, input/output commits, effective configuration, measured usage when available, and a short outcome. Use “unavailable” for metadata the runtime did not expose.
 
@@ -48,4 +48,6 @@ Pending review. For each finding record severity, affected contract, review evid
 
 ## 8. Reproduction commands and declared bounds
 
-Today, inspect the worked examples in [SPEC.md](../SPEC.md) and use the documentation checks in [AGENTS.md](../AGENTS.md). After release, insert the exact checkout tag, install/audit/replay commands, artifact paths, expected exit codes and digests from that release. Report exclusions, fixture dimensions and incomplete runs explicitly.
+On Windows with Node `v24.21.0` and npm `11.19.0`, `npm install` exited 0 (6 packages added, 12 audited, 0 vulnerabilities reported), `npm run typecheck` exited 0 (all five workspaces, zero errors), and `npm run verify` exited 0 (typecheck, zero Node test cases, and all five builds). Node imported the five compiled workspace entry points successfully. The only project lockfile is the root `package-lock.json`.
+
+Inspect the worked examples in [SPEC.md](../SPEC.md) and use the documentation checks in [AGENTS.md](../AGENTS.md). Linux, browser parity and release gates are pending. After release, record the exact checkout tag, install/audit/replay commands, artifact paths, expected exit codes and digests. Report exclusions, fixture dimensions and incomplete runs explicitly.
