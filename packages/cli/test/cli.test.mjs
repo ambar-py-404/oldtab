@@ -1,0 +1,81 @@
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+
+const entry = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const base = new URL('../../fixtures/dist/baseline.js', import.meta.url);
+const fixed = new URL('../../fixtures/dist/repaired.js', import.meta.url);
+const fixture = fileURLToPath(new URL('../../fixtures/src/order-contract.json', import.meta.url));
+const run = (args) => spawnSync(process.execPath, [entry, ...args], { encoding: 'utf8' });
+const options = (adapter, contract = fixture) => ['--adapter', fileURLToPath(adapter), '--contract', contract];
+
+test('audit writes one canonical JSON document and exits 1 for a completed failure', () => {
+  const result = run(['audit', ...options(base), '--format', 'json']);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr, '');
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.verdict, 'fail');
+  assert.equal(report.smallest.overall.payload.status, 200);
+  assert.equal(result.stdout.split('\n').length, 2);
+});
+
+test('replay loads adapter and contract paths containing spaces and URL characters', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'old tab # '));
+  try {
+    const module = join(dir, 'repaired #% adapter.mjs');
+    const contract = join(dir, 'the contract.json');
+    writeFileSync(module, 'export { default } from ' + JSON.stringify(fixed.href));
+    const inputs = ['--adapter', module, '--contract', contract, '--case', 'Order-omit'];
+    writeFileSync(contract, JSON.stringify({ domain: 'Order', cases: [{
+      id: 'Order-omit', clientVersion: 'v1', serverVersion: 'v2', expectedStatus: 200,
+      seed: { recipient: 'Ada', deliveryInstructions: '北口へ 🪴' },
+      edit: [{ op: 'set', path: '/recipient', value: 'Bea' }],
+    }], exclusions: [] }));
+    const result = run(['replay', ...inputs]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /PASS.*Order/s);
+    assert.equal(result.stderr, '');
+    const json = run(['replay', ...inputs, '--format', 'json']);
+    assert.equal(JSON.parse(json.stdout).cases[0].execution.after.deliveryInstructions, '北口へ 🪴');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('rejects invalid flags, missing cases, duplicate JSON and invalid adapters with stderr and exit 2', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'old tab error '));
+  try {
+    const malformed = join(dir, 'duplicate.json');
+    const adapter = join(dir, 'invalid.mjs');
+    writeFileSync(malformed, '{"domain":"Order","domain":"Billing"}');
+    writeFileSync(adapter, 'export default {};');
+    for (const args of [
+      ['run'], ['audit', ...options(base), '--format', 'xml'],
+      ['audit', ...options(base), '--adapter', 'duplicate'],
+      ['audit', ...options(base), '--case', 'Order-omit'],
+      ['replay', ...options(base), '--case', 'missing'],
+      ['audit', ...options(base, malformed), '--format', 'json'],
+      ['audit', '--adapter', adapter, '--contract', fixture],
+    ]) {
+      const result = run(args);
+      assert.equal(result.status, 2, args.join(' '));
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /oldtab:/i);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('reports adapter execution errors with exit 2, JSON stdout and diagnostics on stderr', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'old tab execution '));
+  try {
+    const module = join(dir, 'throwing.mjs');
+    writeFileSync(module, 'export default { read() { throw Error("bad read"); }, serialize() {}, apply() {} };');
+    const result = run(['audit', '--adapter', module, '--contract', fixture, '--format', 'json']);
+    assert.equal(result.status, 2);
+    assert.equal(JSON.parse(result.stdout).counts.errors, 2);
+    assert.match(result.stderr, /bad read/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
