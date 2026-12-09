@@ -1,0 +1,570 @@
+{
+  "order": {
+    "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+    "rows": [
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "recipient": "Bea",
+          "deliveryInstructions": "Use side door"
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Order",
+            "caseId": "Order-omit",
+            "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/recipient",
+                "value": "Bea"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/orders/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "recipient": "Bea"
+              }
+            },
+            "status": 200,
+            "before": {
+              "recipient": "Ada",
+              "deliveryInstructions": "Use side door"
+            },
+            "after": {
+              "recipient": "Bea"
+            },
+            "failureClass": "omission",
+            "invariantId": "preserve:/deliveryInstructions",
+            "pointer": "/deliveryInstructions",
+            "expected": {
+              "present": true,
+              "value": "Use side door"
+            },
+            "actual": {
+              "present": false
+            }
+          },
+          "sha256": "26aeb47c516ea2bd9792cc1d8ba6903f192ddd7435bd1785cd080f565ec3cd60"
+        }
+      },
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "shippingAddress": {
+            "street": "Elm",
+            "gateCode": "G7"
+          }
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Order",
+            "caseId": "Order-nested",
+            "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/shippingAddress/street",
+                "value": "Elm"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/orders/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "shippingAddress": {
+                  "street": "Elm"
+                }
+              }
+            },
+            "status": 200,
+            "before": {
+              "shippingAddress": {
+                "street": "Oak",
+                "gateCode": "G7"
+              }
+            },
+            "after": {
+              "shippingAddress": {
+                "street": "Elm"
+              }
+            },
+            "failureClass": "nested-wipe",
+            "invariantId": "preserve:/shippingAddress/gateCode",
+            "pointer": "/shippingAddress/gateCode",
+            "expected": {
+              "present": true,
+              "value": "G7"
+            },
+            "actual": {
+              "present": false
+            }
+          },
+          "sha256": "15e417a0411c8597c7581642c7d377010df205cc9141ba7a921a996dd84a7f44"
+        }
+      },
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "recipient": "Bea",
+          "deliveryPreference": "scheduled"
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Order",
+            "caseId": "Order-default",
+            "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/recipient",
+                "value": "Bea"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/orders/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "recipient": "Bea",
+                "deliveryPreference": "standard"
+              }
+            },
+            "status": 200,
+            "before": {
+              "recipient": "Ada",
+              "deliveryPreference": "scheduled"
+            },
+            "after": {
+              "recipient": "Bea",
+              "deliveryPreference": "standard"
+            },
+            "failureClass": "stale-default",
+            "invariantId": "preserve:/deliveryPreference",
+            "pointer": "/deliveryPreference",
+            "expected": {
+              "present": true,
+              "value": "scheduled"
+            },
+            "actual": {
+              "present": true,
+              "value": "standard"
+            }
+          },
+          "sha256": "77b84bdf3b92fad051a3e1829add7b8b4724d40130d26998750b8a86b2ec8309"
+        }
+      },
+      {
+        "policy": "naive",
+        "expectedRecord": {
+          "deliveryInstructions": ""
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Order",
+            "caseId": "Order-clear-empty",
+            "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+            "clientVersion": "v2",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/deliveryInstructions",
+                "value": ""
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/orders/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v2"
+              },
+              "body": {
+                "deliveryInstructions": ""
+              }
+            },
+            "status": 200,
+            "before": {
+              "deliveryInstructions": "Use side door"
+            },
+            "after": {
+              "deliveryInstructions": "Use side door"
+            },
+            "failureClass": "deliberate-clear",
+            "invariantId": "intended-write:/deliveryInstructions",
+            "pointer": "/deliveryInstructions",
+            "expected": {
+              "present": true,
+              "value": ""
+            },
+            "actual": {
+              "present": true,
+              "value": "Use side door"
+            }
+          },
+          "sha256": "244279ef16eeffb18bcfe593c2a6045d27b9fa95b74f26fd590aaeb3e102ba2d"
+        }
+      },
+      {
+        "policy": "naive",
+        "expectedRecord": {
+          "deliveryInstructions": null
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Order",
+            "caseId": "Order-clear-null",
+            "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+            "clientVersion": "v2",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/deliveryInstructions",
+                "value": null
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/orders/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v2"
+              },
+              "body": {
+                "deliveryInstructions": null
+              }
+            },
+            "status": 200,
+            "before": {
+              "deliveryInstructions": "Use side door"
+            },
+            "after": {
+              "deliveryInstructions": "Use side door"
+            },
+            "failureClass": "deliberate-clear",
+            "invariantId": "intended-write:/deliveryInstructions",
+            "pointer": "/deliveryInstructions",
+            "expected": {
+              "present": true,
+              "value": null
+            },
+            "actual": {
+              "present": true,
+              "value": "Use side door"
+            }
+          },
+          "sha256": "8069a8c3c18ca8a3d9b63c88360ae8b86a1ceddb1163f6920bb82dee930de416"
+        }
+      }
+    ]
+  },
+  "billing": {
+    "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+    "rows": [
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "billingName": "Bea",
+          "invoiceEmail": "billing@example.test"
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Billing",
+            "caseId": "Billing-omit",
+            "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/billingName",
+                "value": "Bea"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/billing-profiles/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "billingName": "Bea"
+              }
+            },
+            "status": 200,
+            "before": {
+              "billingName": "Ada",
+              "invoiceEmail": "billing@example.test"
+            },
+            "after": {
+              "billingName": "Bea"
+            },
+            "failureClass": "omission",
+            "invariantId": "preserve:/invoiceEmail",
+            "pointer": "/invoiceEmail",
+            "expected": {
+              "present": true,
+              "value": "billing@example.test"
+            },
+            "actual": {
+              "present": false
+            }
+          },
+          "sha256": "310c18d5cea861873503985c5ae6458398627a7438cccb012c2558d9221985f8"
+        }
+      },
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "billingAddress": {
+            "street": "Elm",
+            "taxId": "TEST-7"
+          }
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Billing",
+            "caseId": "Billing-nested",
+            "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/billingAddress/street",
+                "value": "Elm"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/billing-profiles/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "billingAddress": {
+                  "street": "Elm"
+                }
+              }
+            },
+            "status": 200,
+            "before": {
+              "billingAddress": {
+                "street": "Oak",
+                "taxId": "TEST-7"
+              }
+            },
+            "after": {
+              "billingAddress": {
+                "street": "Elm"
+              }
+            },
+            "failureClass": "nested-wipe",
+            "invariantId": "preserve:/billingAddress/taxId",
+            "pointer": "/billingAddress/taxId",
+            "expected": {
+              "present": true,
+              "value": "TEST-7"
+            },
+            "actual": {
+              "present": false
+            }
+          },
+          "sha256": "a55b35a584855306c475fec277ae6ea5b342e908a6b06d6140125af892d295e5"
+        }
+      },
+      {
+        "policy": "baseline",
+        "expectedRecord": {
+          "billingName": "Bea",
+          "statementDelivery": "email"
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Billing",
+            "caseId": "Billing-default",
+            "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+            "clientVersion": "v1",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/billingName",
+                "value": "Bea"
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/billing-profiles/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v1"
+              },
+              "body": {
+                "billingName": "Bea",
+                "statementDelivery": "paper"
+              }
+            },
+            "status": 200,
+            "before": {
+              "billingName": "Ada",
+              "statementDelivery": "email"
+            },
+            "after": {
+              "billingName": "Bea",
+              "statementDelivery": "paper"
+            },
+            "failureClass": "stale-default",
+            "invariantId": "preserve:/statementDelivery",
+            "pointer": "/statementDelivery",
+            "expected": {
+              "present": true,
+              "value": "email"
+            },
+            "actual": {
+              "present": true,
+              "value": "paper"
+            }
+          },
+          "sha256": "78d71cdbeb8ad8020a064fead3e79a74b18fbb226ec18c652507926588f9f402"
+        }
+      },
+      {
+        "policy": "naive",
+        "expectedRecord": {
+          "invoiceEmail": ""
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Billing",
+            "caseId": "Billing-clear-empty",
+            "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+            "clientVersion": "v2",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/invoiceEmail",
+                "value": ""
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/billing-profiles/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v2"
+              },
+              "body": {
+                "invoiceEmail": ""
+              }
+            },
+            "status": 200,
+            "before": {
+              "invoiceEmail": "billing@example.test"
+            },
+            "after": {
+              "invoiceEmail": "billing@example.test"
+            },
+            "failureClass": "deliberate-clear",
+            "invariantId": "intended-write:/invoiceEmail",
+            "pointer": "/invoiceEmail",
+            "expected": {
+              "present": true,
+              "value": ""
+            },
+            "actual": {
+              "present": true,
+              "value": "billing@example.test"
+            }
+          },
+          "sha256": "a870e292ce26f633ad2981582d198772470f9724938cb3c7873304b0f12b5740"
+        }
+      },
+      {
+        "policy": "naive",
+        "expectedRecord": {
+          "invoiceEmail": null
+        },
+        "witness": {
+          "payload": {
+            "formatVersion": "oldtab-witness/1",
+            "domain": "Billing",
+            "caseId": "Billing-clear-null",
+            "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+            "clientVersion": "v2",
+            "serverVersion": "v2",
+            "edit": [
+              {
+                "op": "set",
+                "path": "/invoiceEmail",
+                "value": null
+              }
+            ],
+            "request": {
+              "method": "PUT",
+              "path": "/billing-profiles/1",
+              "headers": {
+                "content-type": "application/json",
+                "x-client-version": "v2"
+              },
+              "body": {
+                "invoiceEmail": null
+              }
+            },
+            "status": 200,
+            "before": {
+              "invoiceEmail": "billing@example.test"
+            },
+            "after": {
+              "invoiceEmail": "billing@example.test"
+            },
+            "failureClass": "deliberate-clear",
+            "invariantId": "intended-write:/invoiceEmail",
+            "pointer": "/invoiceEmail",
+            "expected": {
+              "present": true,
+              "value": null
+            },
+            "actual": {
+              "present": true,
+              "value": "billing@example.test"
+            }
+          },
+          "sha256": "9025c306ab4dbca862ac24c910f712b736e145671b23f96e0e24d9c8249fef05"
+        }
+      }
+    ]
+  }
+}
