@@ -145,3 +145,22 @@ test('ranking counts the added leaf and all deleted leaves when replacing a subt
   })));
   assert.equal(result.smallest.overall.payload.caseId, 'B-removes');
 });
+
+test('reports each failed leaf when a nested object disappears or changes type', async () => {
+  const input = contract([scenario({
+    seed: { addr: { street: 'Oak', gate: 'G7' } },
+    edit: [{ op: 'set', path: '/addr/street', value: 'Elm' }],
+  })]);
+  for (const record of [{}, { addr: [1, 2] }]) {
+    const report = await core.audit(input, adapter(() => ({ status: 200, record }), () => request({ addr: { street: 'Elm' } })));
+    assert.ok(report.witnesses.some(({ payload }) => payload.invariantId === 'intended-write:/addr/street'));
+    assert.equal(report.smallest.byClass['nested-wipe'].payload.pointer, '/addr/gate');
+    assert.ok(report.witnesses.every(({ payload }) => !payload.pointer.startsWith('/addr/0')));
+  }
+});
+
+test('read-only adapters can use the native structured clone API', async () => {
+  const report = await core.audit(contract(), { ...broken, read: (record) => structuredClone(record) });
+  assert.equal(report.verdict, 'fail');
+  assert.equal(report.counts.errors, 0);
+});

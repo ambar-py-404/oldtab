@@ -105,3 +105,46 @@ test('Vault calls out a mismatched CLI pin and keeps unverified data inspectable
   await expect(page.getByLabel('Browser digest')).toHaveText(sha(committed));
   await expect(page.getByRole('link', { name: 'Download evidence bundle' })).toBeVisible();
 });
+
+for (const domain of ['order', 'billing']) {
+  test('copied naive regression detects the clear defect in ' + domain, async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('./#/matrix');
+    await page.getByRole('combobox', { name: 'Domain' }).selectOption(domain);
+    await page.getByRole('combobox', { name: 'Policy' }).selectOption('naive');
+    await page.getByRole('button', { name: 'Run selected domain' }).click();
+    await expect(page.getByRole('status')).toContainText('finished');
+    await page.getByRole('link', { name: 'Evidence Vault' }).click();
+    await page.getByRole('button', { name: 'Copy Node test' }).click();
+    const snippet = await page.evaluate(() => navigator.clipboard.readText());
+    const run = (policy) => spawnSync(process.execPath, ['--input-type=module'], {
+      cwd: repo, input: snippet, encoding: 'utf8', env: { ...process.env, OLDTAB_TEST_POLICY: policy },
+    });
+    expect(run('repaired').status).toBe(0);
+    const broken = run('naive');
+    expect(broken.status).toBe(1);
+    expect(broken.stdout).toContain('AssertionError');
+    const unknown = run('typo');
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toContain('Unknown OLDTAB_TEST_POLICY');
+  });
+}
+
+test('a late Studio response keeps the newer Matrix selection in the Vault', async ({ page }) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await page.route(/\/oldtab\/assets\/studio\.worker-[^/]+\.js$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto('./#/repair');
+  await page.getByRole('button', { name: 'Verify policies' }).click();
+  await page.getByRole('link', { name: 'Failure Matrix' }).click();
+  await page.getByRole('button', { name: 'Run selected domain' }).click();
+  await expect(page.getByRole('status')).toContainText('finished');
+  release();
+  await expect(page.getByRole('status', { includeHidden: true }).filter({ hasText: 'Verification complete' })).toBeAttached();
+  await page.getByRole('link', { name: 'Evidence Vault' }).click();
+  const artifact = JSON.parse(await download(page, 'Download evidence bundle'));
+  expect(artifact.contract.domain).toBe('Order');
+});

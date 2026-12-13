@@ -78,3 +78,20 @@ test('reports adapter execution errors with exit 2, JSON stdout and diagnostics 
     assert.match(result.stderr, /bad read/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('JSON stdout stays canonical while adapter import and execution log diagnostics', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'old tab logs '));
+  try {
+    const module = join(dir, 'logging.mjs');
+    writeFileSync(module, [
+      'import adapter from ' + JSON.stringify(fixed.href),
+      'console.log("import diagnostic")',
+      'export default { ...adapter, read(...args) { process.stdout.write("read diagnostic\\n"); return adapter.read(...args); } }',
+    ].join('\n'));
+    const result = run(['audit', '--adapter', module, '--contract', fixture, '--format', 'json']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).verdict, 'pass');
+    assert.match(result.stderr, /import diagnostic/);
+    assert.match(result.stderr, /read diagnostic/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

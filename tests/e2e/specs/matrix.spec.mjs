@@ -79,7 +79,10 @@ test('production browser bytes match the real CLI for both domains under all thr
       await page.getByRole('link', { name: 'Download canonical report' }).click();
       const bytes = readFileSync(await (await downloadPromise).path());
       expect(bytes.equals(cliReport(domain, policy))).toBe(true);
-      await expect(page.getByLabel('Browser digest')).toHaveText(createHash('sha256').update(bytes).digest('hex'));
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      await expect(page.getByLabel('Browser digest')).toHaveText(digest);
+      await expect(page.getByLabel('Committed CLI digest')).toHaveText(digest);
+      await expect(page.getByRole('status').filter({ hasText: 'CLI and browser match' })).toBeVisible();
       await page.getByRole('link', { name: 'Failure Matrix' }).click();
       await expect(page.getByRole('combobox', { name: 'Policy' })).toHaveValue(policy);
     }

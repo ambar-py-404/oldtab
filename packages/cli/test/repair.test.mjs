@@ -10,14 +10,16 @@ import { bundledSuite } from '@oldtab/fixtures';
 const harness = fileURLToPath(new URL('../test-support/repair-harness.mjs', import.meta.url));
 const adapter = fileURLToPath(new URL('../../fixtures/dist/baseline.js', import.meta.url));
 
-function run(mode, check) {
+function run(mode, check, adapterSource) {
   const local = mkdtempSync(join(tmpdir(), 'old tab repair # '));
   try {
     const contract = join(local, 'full contract.json');
     const output = join(local, 'new run');
     writeFileSync(contract, JSON.stringify(bundledSuite));
+    const module = join(local, 'candidate adapter.mjs');
+    if (adapterSource) writeFileSync(module, adapterSource);
     const result = spawnSync(process.execPath,
-      [harness, mode, 'repair', '--adapter', adapter, '--contract', contract, '--out', output],
+      [harness, mode, 'repair', '--adapter', adapterSource ? module : adapter, '--contract', contract, '--out', output],
       { encoding: 'utf8', timeout: 20000 });
     assert.equal(result.error, undefined);
     const read = (path) => JSON.parse(readFileSync(join(output, path), 'utf8'));
@@ -60,7 +62,7 @@ test('repair reruns a repeated candidate and exhausts three valid failures with 
 for (const [mode, diagnostic] of Object.entries({
   malformed: /JSON/i, duplicate: /Duplicate/i, stale: /baseline digest/i, bounds: /path|value/i,
   duplicatePath: /unique|duplicate/i, wrongValue: /path|value/i, overBudget: /one to four/i,
-  timeout: /timed out/i, processError: /exited/i,
+  timeout: /timed out/i, processError: /exited/i, oversized: /proposal size limit/i,
 })) {
   test('repair treats ' + mode + ' as an incomplete tooling failure', () => {
     run(mode, (result, read, output) => {
@@ -75,3 +77,30 @@ for (const [mode, diagnostic] of Object.entries({
     });
   });
 }
+
+const baselineUrl = new URL('../../fixtures/dist/baseline.js', import.meta.url).href;
+for (const [label, exports, pattern] of [
+  ['drift', 'export const baselinePolicy = { ...frozen, missing: "retain" }; export default createAdapter(baselinePolicy);', /frozen baseline/i],
+  ['divergence', 'export { frozen as baselinePolicy }; export default createAdapter({ ...frozen, missing: "retain" });', /baseline.*report/i],
+]) {
+  test('repair rejects baseline ' + label + ' before invoking the proposer', () => {
+    run('recover', (result, _read, output) => {
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, pattern);
+      assert.equal(existsSync(join(output, 'attempt-1-input.json')), false);
+    }, 'import { baselinePolicy as frozen, createAdapter } from ' + JSON.stringify(baselineUrl) + '; export { createAdapter }; ' + exports);
+  });
+}
+
+test('repair times out a proposer and terminates its helper', () => {
+  run('timeoutTree', (result, read) => {
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /timed out/i);
+    const { pid } = read('helper.json');
+    try {
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+    } finally {
+      try { process.kill(pid, 'SIGKILL'); } catch {}
+    }
+  });
+});

@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const [, , mode, ...args] = process.argv;
@@ -13,6 +14,15 @@ const input = JSON.parse(readFileSync(0, 'utf8'));
 const output = flag('--output-last-message');
 const op = (path, value) => ({ op: 'replace', path, value });
 const ops = [op('/missing', 'retain'), op('/objects', 'mergeLeaves'), op('/legacyDefaults', 'skipImplicit')];
+if (mode === 'timeoutTree') {
+  const helper = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 12000)'], { stdio: 'ignore', windowsHide: true });
+  writeFileSync('helper.json', JSON.stringify({ pid: helper.pid }));
+  await new Promise((done) => setTimeout(done, 12000));
+}
+if (mode === 'oversized') {
+  writeFileSync(output, ' '.repeat(65537));
+  process.exit(0);
+}
 if (mode === 'timeout') await new Promise((done) => setTimeout(done, 12000));
 if (mode === 'processError') process.exit(19);
 if (mode === 'recover' && input.attempt === 2) {

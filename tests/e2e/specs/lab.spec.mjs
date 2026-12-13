@@ -14,6 +14,9 @@ test('shows a 200 clobber and a repaired replay with identical CLI and browser b
   const start = Date.now();
   await page.goto('./#/lab');
   await page.getByRole('textbox', { name: 'Delivery instruction' }).fill(note);
+  await page.getByRole('button', { name: 'Save instruction' }).click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await page.getByRole('textbox', { name: 'Delivery instruction' }).fill('Unsaved modern draft');
   await page.getByRole('button', { name: 'Save from Yesterday’s Tab' }).click();
   await expect(page.getByRole('status')).toContainText('200 OK');
   await expect(page.locator('del').filter({ hasText: note })).toBeVisible();

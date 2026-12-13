@@ -62,3 +62,29 @@ test('refuses incomplete audits, cross-contract witnesses and wrong replay scope
   const errored = await core.audit(contract, { ...adapter, apply() { throw Error('unavailable'); } });
   await assert.rejects(core.createEvidenceBundle(contract, errored, { policy: {} }), /incomplete/i);
 });
+
+test('rejects missing executions and missing predicates for an otherwise complete report', async () => {
+  const report = await core.audit(contract, adapter);
+  const missing = structuredClone(report);
+  delete missing.cases[0].execution;
+  await assert.rejects(core.createEvidenceBundle(contract, missing, { policy: {} }));
+  const truncated = structuredClone(report);
+  truncated.witnesses = truncated.witnesses.filter(({ payload }) => payload.pointer !== '/extra');
+  await assert.rejects(core.createEvidenceBundle(contract, truncated, { policy: {} }));
+});
+
+test('snapshots before hashing and checks the report bytes before declaring parity', async () => {
+  const report = await core.audit(contract, adapter);
+  const pending = core.createEvidenceBundle(contract, report, { policy: {} });
+  report.cases.pop();
+  const bundle = await pending;
+  assert.equal(bundle.report.cases.length, 2);
+  const pin = {
+    contractSha256: bundle.manifest.contractSha256,
+    policySha256: bundle.manifest.policySha256,
+    reportSha256: bundle.manifest.canonicalReportSha256,
+  };
+  const changed = structuredClone(bundle);
+  changed.report.cases.pop();
+  assert.equal(await core.compareEvidence(changed, pin), 'mismatch');
+});
