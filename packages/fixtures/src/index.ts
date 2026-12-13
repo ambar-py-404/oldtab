@@ -46,3 +46,6 @@ export function customOrderContract(instruction: string): AuditContract {
     exclusions: [],
   };
 }
+
+export { applyProposal, repairSchema, scriptedProposal, validateProposal } from './repair.js';
+export type { RepairProposal } from './repair.js';

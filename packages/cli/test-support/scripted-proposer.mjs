@@ -18,7 +18,7 @@ if (mode === 'processError') process.exit(19);
 if (mode === 'recover' && input.attempt === 2) {
   assert.equal(input.counterexample.payload.failureClass, 'deliberate-clear');
   assert.equal(input.counterexample.payload.actual.present, true);
-  // A delta from the prior candidate would pass if the CLI accidentally accumulated patches.
+  // The second candidate relies on explicitEmpty being reset to the original baseline.
   assert.equal(input.baseline.explicitEmpty, 'write');
 } else ops.push(op('/explicitEmpty', 'ignore'));
 if (mode === 'bounds') ops[0] = op('/oracle', 'retain');

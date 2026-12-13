@@ -14,7 +14,8 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@oldtab/core": "0.0.0"
+    "@oldtab/core": "0.0.0",
+    "@oldtab/fixtures": "0.0.0"
   },
   "bin": {
     "oldtab": "./bin/oldtab.mjs"

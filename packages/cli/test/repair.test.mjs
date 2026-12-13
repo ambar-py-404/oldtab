@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { bundledSuite } from '@oldtab/fixtures';
 
-const harness = fileURLToPath(new URL('./support/repair-harness.mjs', import.meta.url));
+const harness = fileURLToPath(new URL('../test-support/repair-harness.mjs', import.meta.url));
 const adapter = fileURLToPath(new URL('../../fixtures/dist/baseline.js', import.meta.url));
 
 function run(mode, check) {

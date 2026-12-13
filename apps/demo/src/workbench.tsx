@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { CaseExecution } from '@oldtab/core';
 import { Code } from './code.js';
 import { FailureMatrix } from './failure-matrix.js';
+import { RepairStudio } from './repair-studio.js';
 import type { SelectedClass } from './failure-matrix.js';
 import { domainNames, policyNames } from './protocol.js';
 import type { Domain, LabRun, MatrixRun, Policy, ReportEvidence, WorkbenchCommand, WorkbenchResponse } from './protocol.js';
@@ -42,7 +43,7 @@ function Evidence({ run }: { run: ReportEvidence | undefined }) {
     setDownload(url);
     return () => URL.revokeObjectURL(url);
   }, [run]);
-  if (!run) return <p className="empty">Run a custom replay in the Live Skew Lab or a frozen suite in the Failure Matrix to collect evidence.</p>;
+  if (!run) return <p className="empty">Run a replay or verify a frozen suite to collect evidence.</p>;
   const witness = run.report.smallest.overall;
   return <article className="panel auxiliary">
     <h2>Canonical report</h2>
@@ -68,7 +69,8 @@ export function App() {
   const [selectedClass, setSelectedClass] = useState<SelectedClass>('omission');
   const [matrixRuns, setMatrixRuns] = useState<Partial<Record<Policy, Partial<Record<Domain, MatrixRun>>>>>({});
   const [matrixNotice, setMatrixNotice] = useState('');
-  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix'>('lab');
+  const [studioRun, setStudioRun] = useState<ReportEvidence>();
+  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio'>('lab');
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
@@ -126,10 +128,10 @@ export function App() {
   }
 
   const matrixRun = matrixRuns[matrixPolicy]?.[matrixDomain];
+  const showStudio = route === 'repair' || (route === 'evidence' && evidenceScope === 'studio');
   const showMatrix = route === 'matrix' || (route === 'evidence' && evidenceScope === 'matrix');
   const repaired = run?.policy === 'repaired';
   const result = execution(run);
-  const before = execution(baseline);
   const failed = run?.report.verdict === 'fail';
   const outcome = failed ? 'Delivery instruction removed' : 'Delivery instruction preserved';
 
@@ -154,7 +156,10 @@ export function App() {
 
     <main id="workbench" tabIndex={-1} ref={main}>
       <div className="context"><span className="indicator" />
-        {showMatrix ? <>
+        {showStudio ? <>
+          Order and Billing Profile <span className="divider">/</span> Frozen suite
+          {studioRun && <><span className="divider">/</span> Verified repair · {studioRun.report.verdict}</>}
+        </> : showMatrix ? <>
           {domainNames[matrixDomain]} <span className="divider">/</span> Frozen suite
           <span className="divider">/</span> {policyNames[matrixPolicy]}{matrixRun && ' · ' + matrixRun.report.verdict}
         </> : <>
@@ -190,7 +195,7 @@ export function App() {
         </div>
       </>}
 
-      {(route === 'lab' || route === 'repair') && <div className="notice" role="status" aria-atomic="true">
+      {route === 'lab' && <div className="notice" role="status" aria-atomic="true">
         {pending ? 'Running the verifier…' : notice || (result && <div className={'result ' + (failed ? 'loss' : 'kept')} key={run?.digest}>
           <div className="result-verdict">
             <span className="http">{result.status}{result.status === 200 ? ' OK' : ''}</span>
@@ -229,18 +234,13 @@ export function App() {
         pending={pending} notice={matrixNotice} run={matrixRun}
       />}
 
-      {route === 'repair' && <section className="panel auxiliary">
-        <h2>Retain omitted fields</h2>
-        <p>The scripted repair keeps storage fields when the older client leaves them out of its request.</p>
-        {before && <div className="code-grid pair">
-          <Code title="Baseline storage" data={before.after} />
-          {repaired && result && <Code title="Repaired storage" data={result.after} />}
-        </div>}
-        <button type="button" className="button primary" disabled={!baseline || pending} onClick={repair}>Replay with Repair</button>
-        {!baseline && <p>Run the baseline in the Live Skew Lab to capture the starting record.</p>}
-      </section>}
-
-      {route === 'evidence' && <Evidence run={evidenceScope === 'matrix' ? matrixRun : run} />}
+      <div hidden={route !== 'repair'}><RepairStudio
+        onVerification={(result) => {
+          setStudioRun(result);
+          setEvidenceScope('studio');
+        }}
+      /></div>
+      {route === 'evidence' && <Evidence run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}
     </main>
     <footer><span>Old Tab</span><span>Version skew workbench</span></footer>
   </>;

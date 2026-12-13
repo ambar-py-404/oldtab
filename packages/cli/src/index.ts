@@ -5,12 +5,14 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { audit, canonicalize, parseJson, replay, validateAdapter, validateContract } from '@oldtab/core';
 import type { AuditReport } from '@oldtab/core';
+import { runRepair } from './repair.js';
+import type { Proposer } from './codex.js';
 
-const usage = 'Usage: oldtab audit|replay --adapter <module> --contract <json> [--case <id>] [--format text|json]';
+const usage = 'Usage: oldtab audit|replay|repair --adapter <module> --contract <json> [--case <id>] [--format text|json] [--out <new-directory>]';
 
 function argumentsFor(args: string[]) {
   const [command, ...rest] = args;
-  if (command !== 'audit' && command !== 'replay') throw new TypeError(usage);
+  if (command !== 'audit' && command !== 'replay' && command !== 'repair') throw new TypeError(usage);
 
   const { values, tokens } = parseArgs({
     args: rest,
@@ -18,6 +20,7 @@ function argumentsFor(args: string[]) {
       adapter: { type: 'string' },
       contract: { type: 'string' },
       case: { type: 'string' },
+      out: { type: 'string' },
       format: { type: 'string', default: 'text' },
     },
     tokens: true,
@@ -33,8 +36,12 @@ function argumentsFor(args: string[]) {
   if (!values.adapter || !values.contract) throw new TypeError('--adapter and --contract are required');
   if (values.format !== 'text' && values.format !== 'json') throw new TypeError('--format must be text or json');
   if (command === 'replay' && !values.case) throw new TypeError('replay requires --case');
+  if (command === 'repair' && (!values.out || values.case !== undefined || seen.has('format'))) {
+    throw new TypeError('repair requires --out and does not accept --case or --format');
+  }
+  if (command !== 'repair' && values.out !== undefined) throw new TypeError('--out is only accepted by repair');
   if (command === 'audit' && values.case !== undefined) throw new TypeError('--case is only accepted by replay');
-  return { adapter: values.adapter, contract: values.contract, caseId: values.case, format: values.format };
+  return { command, adapter: values.adapter, contract: values.contract, caseId: values.case, format: values.format, out: values.out };
 }
 
 function textReport(report: AuditReport): string {
@@ -47,15 +54,17 @@ function textReport(report: AuditReport): string {
   return [header, summary, ...evidence].join('\n') + '\n';
 }
 
-export async function runCli(args: string[]): Promise<number> {
+export async function runCli(args: string[], proposer?: Proposer): Promise<number> {
   try {
     const options = argumentsFor(args);
     const bytes = await readFile(resolve(options.contract));
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     const contract = validateContract(parseJson(text));
     const moduleUrl = pathToFileURL(resolve(options.adapter));
-    const candidate: unknown = (await import(moduleUrl.href)).default;
+    const module: Record<string, unknown> = await import(moduleUrl.href);
+    const candidate = module.default;
     validateAdapter(candidate);
+    if (options.command === 'repair') return await runRepair(contract, candidate, module, options.out!, proposer);
     const report = options.caseId === undefined
       ? await audit(contract, candidate)
       : await replay(contract, candidate, options.caseId);

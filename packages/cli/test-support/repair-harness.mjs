@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { runCli } from '../../dist/index.js';
+import { runCli } from '../dist/index.js';
 
 const [, , mode, ...args] = process.argv;
 const child = fileURLToPath(new URL('./scripted-proposer.mjs', import.meta.url));

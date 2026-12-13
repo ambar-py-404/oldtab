@@ -1,0 +1,1 @@
+{"attemptBudget":3,"attempts":[{"attempt":1,"effort":"medium","model":"gpt-6.2-sol","usage":{"cached_input_tokens":0,"input_tokens":27343,"output_tokens":139,"reasoning_output_tokens":0}}],"sandbox":"read-only","timeoutMs":120000}

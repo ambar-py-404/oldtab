@@ -2,14 +2,14 @@
 
 ## 1. Live demo and release links
 
-At review, Slice 2 covers all four failure classes in Order and Billing Profile and matches CLI and Chromium on Windows. The public repository URL, Pages URL, release tag and Actions run are pending.
+At review, Slice 3 includes a verified Codex proposal, a scripted rejection, and offline Repair Studio verification. The repository and Pages URLs, release tag, and Actions run are pending.
 
 ## 2. Rubric-to-evidence index
 
 | Judging area | Evidence to inspect | Current state |
 |---|---|---|
 | Lifecycle coverage and depth · 30 | Discovery comparison, approved architecture, implementation commits, review findings, release run | Discovery and planning summarized below |
-| Codex capability use and fit · 25 | Structured proposals, verifier rejection and verified repair | Scripted naive rejection and passing reference recorded |
+| Codex capability use and fit · 25 | Structured proposals, verifier rejection and verified repair | Live Codex acceptance, scripted deliberate-clear rejection, and offline replay recorded |
 | Model and reasoning discipline · 20 | Stage ledger, selection rationale, observed escalations and outcomes | Requested implementation settings and TDD checkpoints recorded below |
 | Working result and craft · 15 | Release URL, cold-load walkthrough, CLI/browser byte parity | Local parity for both domains across three policies and the custom Unicode replay |
 | Problem and originality · 10 | Successful save losing a user value across versions; two independent domains and a deliberate clear | Hand-checked cases in [SPEC.md](../SPEC.md) |
@@ -23,7 +23,8 @@ At review, Slice 2 covers all four failure classes in Order and Billing Profile 
 | Slice 0a · Contract lock | Locked the specification, repository rules, README and initial evidence ledger. ECC contract-first and delivery-gate informed the documentation. | `fa66464` | [fill path under docs/evidence/] |
 | Slice 0b · Mechanical scaffolding | Created five strict TypeScript ESM workspaces and a single root npm lockfile. Verified installation, typechecking, compilation and ESM imports on Windows. | `6f5e72c` | Commands and exit codes below |
 | Slice 1 · Order omission and repair replay | Implemented the shared verifier, Order fixture, CLI audit and replay, and the Live Skew Lab. Verified the same custom instruction in browser and CLI. | RED `e2aef8a`, GREEN `b517c2a` | [Synthetic Order omission witness](evidence/slice-1-order-omit-witness.json) |
-| Slice 2 · Two-domain Failure Matrix | Added both frozen suites, the three shared policies, eight hand-checked smallest witnesses and an interactive matrix with CLI/browser parity. | RED `b0d694f`, GREEN in this implementation commit | [Hand-checked goldens](../packages/fixtures/test/skew-goldens.json) and [scripted rejection](evidence/slice-2-naive-clear-rejection.json) |
+| Slice 2 · Two-domain Failure Matrix | Added both frozen suites, the three shared policies, eight hand-checked smallest witnesses and an interactive matrix with CLI/browser parity. | RED `b0d694f`, GREEN `295077a` | [Hand-checked goldens](../packages/fixtures/test/skew-goldens.json) and [scripted rejection](evidence/slice-2-naive-clear-rejection.json) |
+| Slice 3 · Bounded repair and Studio | Verified a live Codex proposal after scripted repair tests passed. Bundled the accepted proposal for offline browser replay. | RED `c7555ad`, GREEN in this implementation commit | [Live repair bundle](evidence/slice-3/bundle.json) |
 
 ## 4. Model and effort ledger
 
@@ -34,7 +35,9 @@ At review, Slice 2 covers all four failure classes in Order and Billing Profile 
 | Slice 0a specification | [fill exact ID] | [confirm actual; high requested] | Hand-check field presence, intentional clears and repair acceptance | [fill run reference] |
 | Slice 0b scaffolding | unavailable | unavailable (low requested) | Deliberately switched the requested effort from high for semantic specification to low for bounded workspace scaffolding. All five workspaces typechecked and compiled. | Slice 0b workspace scaffolding chat. Input `fa66464`, output `6f5e72c`. Usage unavailable. |
 | Slice 1 implementation | unavailable | unavailable (medium requested) | Requested medium effort for the shared verifier, adapter, CLI and browser interfaces. Applied the installed ECC TDD workflow, from failing acceptance tests through GREEN and coverage. | Slice 1 implementation chat. Input `6f5e72c`, RED `e2aef8a`, output `b517c2a`. Usage unavailable. |
-| Slice 2 implementation | unavailable | unavailable (medium requested) | Kept the requested medium effort for contract transcription, shared policy behavior, independent witness pins and the responsive matrix. Used the installed ECC TDD workflow. | Slice 2 implementation chat. Input `b517c2a`, RED `b0d694f`, output this implementation commit. Usage unavailable. |
+| Slice 2 implementation | unavailable | unavailable (medium requested) | Used ECC TDD for both domains, witness pins and the responsive matrix. | Input `b517c2a`, RED `b0d694f`, output `295077a`. Usage unavailable. |
+| Slice 3 implementation | unavailable | unavailable (medium requested) | Used ECC TDD to exercise rejection, witness feedback, bounded attempts, and process failures before capturing live output. | Input `295077a`, RED `c7555ad`, output this implementation commit. Usage unavailable. |
+| Slice 3 live capture | `gpt-6.2-sol` via CLI argv | medium via CLI config | Accepted attempt 1 with 20 passes. Codex CLI `0.177.0-alpha.2.1` ran read-only with a 120-second process limit. | 27,343 input tokens and 139 output tokens. Zero cached input and reasoning output tokens reported. [Capture provenance](evidence/slice-3/provenance.json) |
 
 For new entries include command or chat reference, input/output commits, effective configuration, measured usage when available, and a short outcome. Use “unavailable” for metadata the runtime did not expose.
 
@@ -61,13 +64,28 @@ The combined contract SHA-256 is `333c6aab33e214ed36d05f048c66535e8ef2e7a1bcfaf4
 | Naive empty-value trap | 20 | 16 | 4 | 0 | 10 | `942b03c3b3a54a8159ab98a361e9bdca262f5262e0f14e790098ebfdebf4896c` |
 | Verified reference | 20 | 20 | 0 | 0 | 10 | `96d7c89eab5911dfbc1b52ee556092a9afee69a7c3536c8cb4c57b481dbf3b33` |
 
-Model-authored repair runs and proposal provenance are pending.
+### Slice 3 live Codex repair
+
+The live `oldtab repair` command exited 0 on its first attempt. Codex chose `retain`, `mergeLeaves`, and `skipImplicit`. The resulting `explicitEmpty=write` policy honored both v2 clear forms in both domains. The suite executed 20 cases with 20 passes, 10 declared exclusions, and zero execution errors. [Codex input](evidence/slice-3/attempt-1-input.json) · [Accepted proposal](evidence/slice-3/accepted-patch.json) · [Canonical report](evidence/slice-3/accepted-report.json)
+
+The scripted control used `explicitEmpty=ignore` and failed all four deliberate clears. Its smallest clear witness is `Order-clear-empty`. The v2 request wrote `""` to `/deliveryInstructions` and returned HTTP 200. Storage kept `"Use side door"`. Codex passed on its first proposal. The scripted integration test exercises rejection and passes the exact witness into the next attempt. [Scripted proposal](evidence/slice-3/scripted-control-proposal.json) · [Rejected witness](evidence/slice-3/scripted-control-witness.json) · [Rejection report](evidence/slice-3/scripted-control-report.json)
+
+| Slice 3 evidence | SHA-256 |
+|---|---|
+| Accepted Codex proposal | `2c186a342ccd96fe4ce671fec55dedf5bc7b6f697b07857b325a13934ea1d338` |
+| Accepted canonical report | `96d7c89eab5911dfbc1b52ee556092a9afee69a7c3536c8cb4c57b481dbf3b33` |
+| Deliberate-clear witness | `092da1ce0cbdbf039f7c35dffb4b2fa59fc882b972ea43d3b66ba01642966b33` |
+| Bundle manifest | `ee142f1f679661bf3282286476e007a2183473f1ab5297292d5d14e8f4d906f6` |
+
+[Bundle manifest](evidence/slice-3/bundle.json) · [Baseline policy](evidence/slice-3/baseline.json) · [Baseline report](evidence/slice-3/baseline-report.json)
 
 ## 6. Browser/CLI parity and Pages proof
 
 The Playwright tests ran the production build under `/oldtab/` at 1440 × 900 and 390 × 844. Each browser reproduced HTTP 200 with a lost custom Unicode instruction, replayed the original record with the scripted repair, and matched the CLI’s canonical JSON bytes and SHA-256 for each policy. The loss appeared within 15 seconds from local navigation in both projects. The tests also covered all four hash routes, keyboard navigation, and the absence of third-party requests. [Browser parity tests](../tests/e2e/specs/lab.spec.mjs)
 
 Slice 2 compared all six domain/policy combinations with real CLI runs on each Chromium project. The downloaded canonical bytes were identical, and each browser SHA-256 matched the independent Node digest. The browser suite also exercised both-domain runs, row selection with mouse and keyboard, pinned witness IDs and pointers, per-class counts, and the mobile viewport layout. [Matrix parity tests](../tests/e2e/specs/matrix.spec.mjs)
+
+Slice 3 replays the recorded proposals against the frozen two-domain suite in a browser worker. The Studio checks the recorded report digests. Evidence Vault exports the accepted browser report bytes. [Studio acceptance test](../tests/e2e/specs/repair.spec.mjs)
 
 Linux CI, the published URL, and the deployed source revision are pending.
 
@@ -105,4 +123,18 @@ Run a Billing Profile replay against the scripted naive policy from the reposito
 node packages/cli/bin/oldtab.mjs replay --adapter packages/fixtures/dist/naive.js --contract packages/fixtures/src/billing-suite.json --case Billing-clear-null --format json
 ```
 
-Inspect the worked examples in [SPEC.md](../SPEC.md) and use the documentation checks in [AGENTS.md](../AGENTS.md). After release, record the checkout tag, remaining acceptance commands, artifact paths, exit codes, and digests.
+### Slice 3 local verification
+
+- At RED checkpoint `c7555ad`, 11 Node tests failed at the missing repair command and desktop Chromium failed at the missing Verify policies button.
+- All 11 scripted Node tests passed before the live capture. They cover invalid JSON, stale digests, policy bounds, duplicate paths, timeouts, child process errors, naive rejection with witness feedback, fresh baseline application, and bounded exhaustion.
+- The offline release test audits the captured Codex proposal and scripted control against the frozen suite. Compiled Node coverage was 97.59% lines, 88.73% branches, and 97.35% functions.
+- On Windows with Node 24, `npm run verify` exited 0. Typecheck and production build passed, along with 35 Node tests and 10 desktop/mobile Chromium tests. The Studio replay exported bytes identical to the captured CLI report.
+
+Build with `npm run build` and export the frozen repair contract from the repository root. Use a new output directory for each run. On Windows, `OLDTAB_CODEX_EXECUTABLE` accepts an absolute path to the native Codex executable.
+
+```powershell
+node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {canonicalize} from '@oldtab/core'; import {bundledSuite} from '@oldtab/fixtures'; writeFileSync(process.argv[1], canonicalize(bundledSuite));" bundled-contract.json
+node packages/cli/bin/oldtab.mjs repair --adapter packages/fixtures/dist/baseline.js --contract bundled-contract.json --out repair-run
+```
+
+Inspect the worked examples in [SPEC.md](../SPEC.md) and use the documentation checks in [AGENTS.md](../AGENTS.md). After release, record the checkout tag, acceptance commands, artifact paths, exit codes, and digests.
