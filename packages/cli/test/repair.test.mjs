@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { bundledSuite } from '@oldtab/fixtures';
+
+const harness = fileURLToPath(new URL('./support/repair-harness.mjs', import.meta.url));
+const adapter = fileURLToPath(new URL('../../fixtures/dist/baseline.js', import.meta.url));
+
+function run(mode, check) {
+  const local = mkdtempSync(join(tmpdir(), 'old tab repair # '));
+  try {
+    const contract = join(local, 'full contract.json');
+    const output = join(local, 'new run');
+    writeFileSync(contract, JSON.stringify(bundledSuite));
+    const result = spawnSync(process.execPath,
+      [harness, mode, 'repair', '--adapter', adapter, '--contract', contract, '--out', output],
+      { encoding: 'utf8', timeout: 20000 });
+    assert.equal(result.error, undefined);
+    const read = (path) => JSON.parse(readFileSync(join(output, path), 'utf8'));
+    check(result, read, output);
+  } finally { rmSync(local, { recursive: true, force: true }); }
+}
+
+test('repair rejects the naive clear witness, sends it back verbatim and accepts an independently audited candidate', () => {
+  run('recover', (result, read) => {
+    assert.equal(result.status, 0, result.stderr);
+    const run = read('bundle.json');
+    assert.equal(run.state, 'accepted');
+    assert.equal(run.attempts.length, 2);
+    const rejected = run.attempts[0];
+    assert.equal(rejected.outcome, 'rejected');
+    assert.equal(rejected.origin, 'scripted-test');
+    const witness = read('attempt-1-witness.json');
+    assert.equal(witness.payload.failureClass, 'deliberate-clear');
+    assert.deepEqual(read('attempt-2-input.json').counterexample, witness);
+    assert.equal(run.attempts[1].outcome, 'accepted');
+    assert.equal(read('attempt-2-report.json').counts.passed, 20);
+    assert.deepEqual(read('accepted-patch.json'), read('attempt-2-proposal.json'));
+    assert.equal(read('scripted-control-report.json').counts.failed, 4);
+  });
+});
+
+test('repair reruns a repeated candidate and exhausts three valid failures with one escalation', () => {
+  run('exhaust', (result, read, output) => {
+    assert.equal(result.status, 1, result.stderr);
+    const bundle = read('bundle.json');
+    assert.equal(bundle.state, 'exhausted');
+    assert.equal(bundle.attempts.length, 3);
+    assert.deepEqual(bundle.attempts.map(({ outcome }) => outcome), ['rejected', 'rejected', 'rejected']);
+    assert.deepEqual(read('attempt-1-report.json'), read('attempt-3-report.json'));
+    assert.deepEqual(read('provenance.json').attempts.map(({ effort }) => effort), ['medium', 'medium', 'high']);
+    assert.equal(existsSync(join(output, 'accepted-patch.json')), false);
+  });
+});
+
+for (const [mode, diagnostic] of Object.entries({
+  malformed: /JSON/i, duplicate: /Duplicate/i, stale: /baseline digest/i, bounds: /path|value/i,
+  duplicatePath: /unique|duplicate/i, wrongValue: /path|value/i, overBudget: /one to four/i,
+  timeout: /timed out/i, processError: /exited/i,
+})) {
+  test('repair treats ' + mode + ' as an incomplete tooling failure', () => {
+    run(mode, (result, read, output) => {
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, diagnostic);
+      const bundle = read('bundle.json');
+      assert.equal(bundle.state, 'incomplete');
+      assert.equal(bundle.attempts.length, 1);
+      assert.equal(bundle.attempts[0].outcome, 'tooling-error');
+      assert.equal(existsSync(join(output, 'attempt-1-report.json')), false);
+      assert.equal(existsSync(join(output, 'accepted-patch.json')), false);
+    });
+  });
+}
