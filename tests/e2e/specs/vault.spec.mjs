@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../production-fixture.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -38,6 +38,8 @@ test('direct Vault route verifies the recorded CLI revision, delivers canonical 
   await expect(page.getByLabel('Evidence JSON')).toContainText(artifact.bundleSha256);
   await page.getByRole('button', { name: 'Copy bundle digest' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(artifact.bundleSha256);
+  await page.getByRole('button', { name: 'Copy download digest' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(sha(bundle));
   await page.getByRole('button', { name: 'Copy Node test' }).click();
   const snippet = await page.evaluate(() => navigator.clipboard.readText());
   expect(snippet).toContain("from '@oldtab/core'");
@@ -87,4 +89,19 @@ test('judge completes the Unicode loss in two clicks and inspects its honest one
   expect(bundle.report.smallest.overall.payload.before.deliveryInstructions).toBe(note);
   expect(bundle.report.counts.executed).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
+test('Vault calls out a mismatched CLI pin and keeps unverified data inspectable', async ({ page }) => {
+  await page.route(/\/oldtab\/assets\/studio\.worker-[^/]+\.js$/, async (route) => {
+    const asset = await route.fetch();
+    const original = await asset.text();
+    const altered = original.replaceAll(sha(committed), '0'.repeat(64));
+    expect(altered).not.toBe(original);
+    await route.fulfill({ response: asset, body: altered });
+  });
+  await page.goto('./#/evidence');
+  await expect(page.getByRole('status').filter({ hasText: 'CLI and browser mismatch' })).toBeVisible();
+  await expect(page.getByLabel('Committed CLI digest')).toHaveText('0'.repeat(64));
+  await expect(page.getByLabel('Browser digest')).toHaveText(sha(committed));
+  await expect(page.getByRole('link', { name: 'Download evidence bundle' })).toBeVisible();
 });

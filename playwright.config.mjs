@@ -4,7 +4,7 @@ const baseURL = 'http://127.0.0.1:4173/oldtab/';
 export default defineConfig({
   testDir: './tests/e2e/specs',
   retries: 0,
-  use: { baseURL, browserName: 'chromium', trace: 'retain-on-failure' },
+  use: { baseURL, browserName: 'chromium', serviceWorkers: 'block', trace: 'retain-on-failure' },
   webServer: {
     command: 'npm run preview --workspace @oldtab/demo',
     url: baseURL,

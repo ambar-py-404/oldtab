@@ -88,6 +88,7 @@ export function FailureMatrix({ domain, policy, selected, onDomain, onPolicy, on
 
   return <>
     <section className="panel matrix" aria-label="Frozen suite">
+      <h2>Frozen suite</h2>
       <div className="matrix-controls">
         <label>Domain
           <select value={domain} onChange={(event) => onDomain(event.target.value as Domain)}>

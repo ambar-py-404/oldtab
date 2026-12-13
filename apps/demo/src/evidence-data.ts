@@ -1,0 +1,76 @@
+import { canonicalize, compareEvidence, createEvidenceBundle, sha256 } from '@oldtab/core';
+import type { AuditContract, AuditReport, EvidenceBundle, RecordedReport } from '@oldtab/core';
+import { referencePolicy } from '@oldtab/fixtures';
+import type { UpdatePolicy } from '@oldtab/fixtures';
+import pins from '../../../docs/evidence/slice-4/cli-digests.json' with { type: 'json' };
+import type { Policy, ReportEvidence } from './protocol.js';
+
+export const recorded = pins;
+
+function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy): string {
+  const source = bundle.supportingReports[0] ?? bundle.report;
+  const id = source.smallest.overall?.payload.caseId ?? source.cases[0]!.caseId;
+  const testCase = bundle.contract.cases.find((entry) => entry.id === id)!;
+  const result = source.cases.find((entry) => entry.caseId === id);
+  if (!result || result.verdict === 'error') throw new Error('Regression evidence lacks an executed case');
+  const sample = { ...bundle.contract, cases: [testCase], exclusions: [] };
+  const literal = (value: unknown) => JSON.stringify(canonicalize(value));
+  return [
+    "import assert from 'node:assert/strict';",
+    "import { test } from 'node:test';",
+    "import { replay } from '@oldtab/core';",
+    "import { baselinePolicy, createDemoAdapter } from '@oldtab/fixtures';",
+    '',
+    'const contract = JSON.parse(' + literal(sample) + ');',
+    'const policy = process.env.OLDTAB_TEST_POLICY === \'baseline\'',
+    '  ? baselinePolicy',
+    '  : JSON.parse(' + literal(repaired) + ');',
+    'const expected = JSON.parse(' + literal(result.execution.expectedRecord) + ');',
+    '',
+    'test(' + JSON.stringify(id + ' preserves the expected storage') + ', async () => {',
+    '  const report = await replay(contract, createDemoAdapter(policy), ' + JSON.stringify(id) + ');',
+    '  const result = report.cases[0];',
+    '  assert.ok(result && result.verdict !== \'error\', \'Replay must complete\');',
+    '  assert.deepEqual(result.execution.after, expected);',
+    '});',
+    '',
+  ].join('\n');
+}
+
+interface ReportOptions {
+  policy: UpdatePolicy;
+  name: Policy;
+  caseId?: string;
+  pin?: RecordedReport;
+  supportingReports?: readonly AuditReport[];
+  proposals?: readonly unknown[];
+  supportingMatch?: boolean;
+}
+
+export async function reportEvidence(contract: AuditContract, report: AuditReport, options: ReportOptions): Promise<ReportEvidence> {
+  const canonical = canonicalize(report);
+  const digest = await sha256(report);
+  const common = { policy: options.name, report, digest, canonical };
+  if (report.verdict === 'error') return { ...common, evidence: null };
+  const bundle = await createEvidenceBundle(contract, report, {
+    policy: { ...options.policy },
+    ...(options.caseId === undefined ? {} : { caseId: options.caseId }),
+    proposals: options.proposals ?? [],
+    supportingReports: options.supportingReports ?? [],
+  });
+  const parity = options.supportingMatch === false ? 'mismatch' : compareEvidence(bundle, options.pin);
+  return {
+    ...common,
+    evidence: {
+      bundle: canonicalize(bundle),
+      bundleSha256: bundle.bundleSha256,
+      fileSha256: await sha256(bundle),
+      snippet: regressionSnippet(bundle, options.name === 'repaired' ? options.policy : referencePolicy),
+      recorded: options.pin ? { ...options.pin, revision: pins.fixtureRevision } : null,
+      parity,
+      witnessCount: bundle.manifest.witnessSha256.length,
+      proposalCount: bundle.manifest.proposalSha256.length,
+      scope: options.caseId === undefined ? 'Frozen suite' : 'Custom one-case replay',
+    },
+  };
+}

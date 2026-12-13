@@ -1,4 +1,5 @@
-import { audit, canonicalize, sha256 } from '@oldtab/core';
+import { recorded, reportEvidence } from './evidence-data.js';
+import { audit, sha256 } from '@oldtab/core';
 import { applyProposal, baselinePolicy, bundledSuite, createDemoAdapter, scriptedProposal } from '@oldtab/fixtures';
 import type { RepairProposal, UpdatePolicy } from '@oldtab/fixtures';
 import { repairCapture } from './repair-capture.js';
@@ -16,8 +17,7 @@ async function verify(capture: RepairCapture | null): Promise<StudioResponse> {
     if (report.counts.executed !== bundledSuite.cases.length || report.counts.errors || report.verdict === 'error') {
       throw new Error('The verifier did not complete the frozen suite');
     }
-    if (recordedReportSha256 && recordedReportSha256 !== digest) throw new Error('Recorded report digest differs from browser verification');
-    return { policy, origin, report, digest, canonical: canonicalize(report), recorded: recordedReportSha256 !== undefined };
+    return { policy, origin, report, digest, recorded: recordedReportSha256 === digest };
   }
 
   async function candidate(fallback: RepairProposal, origin: string, recorded?: RecordedDigest) {
@@ -39,7 +39,14 @@ async function verify(capture: RepairCapture | null): Promise<StudioResponse> {
   ]);
   if (baseline.report.verdict !== 'fail' || !naive.report.smallest.byClass['deliberate-clear']
       || repair.report.verdict !== 'pass' || repair.report.counts.failed) throw new Error('Policy results differ from the expected acceptance outcomes');
-  return { state: 'complete', baseline, naive, repair };
+  const evidence = await reportEvidence(bundledSuite, repair.report, {
+    name: 'repaired',
+    policy: repair.policy,
+    supportingReports: [baseline.report, naive.report],
+    proposals: capture ? [capture.accepted.proposal] : [],
+    ...(capture ? { pin: recorded.studio, supportingMatch: baseline.recorded && naive.recorded && repair.recorded } : {}),
+  });
+  return { state: 'complete', baseline, naive, repair, evidence };
 }
 
 self.addEventListener('message', async () => {

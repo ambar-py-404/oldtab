@@ -1,0 +1,44 @@
+{
+  "fixtureRevision": "0609ba1",
+  "matrix": {
+    "order": {
+      "baseline": {
+        "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+        "policySha256": "f6980641848e880edcca9c9301e6f59f0aabae8c2e5e2a8144835a52093a664e",
+        "reportSha256": "c6bcdaf66c685fbf7fbfecf5d9b2137ee1601c378ee0ee0a249dbd434cb10443"
+      },
+      "naive": {
+        "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+        "policySha256": "a2b82a7b9e1bc09740da44cbee80d346b6479ae629e60207b0c184d1ea9672b3",
+        "reportSha256": "975dfd186a138845529dafa22d90b2e191a836c066dfedb750d82f85cf872dff"
+      },
+      "repaired": {
+        "contractSha256": "654bf9aa3fff723e3cd7bb1df943b69130b44bd96a7bd4d2819b700fd91ac153",
+        "policySha256": "3f557e9edd77c9ed5d4eca51a46897bcff6acdd45618f851ebedcd04d43b085f",
+        "reportSha256": "e14afee5316faf0834d5bb744954f3ad913e5eee16db59b521aad75767ba86c9"
+      }
+    },
+    "billing": {
+      "baseline": {
+        "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+        "policySha256": "f6980641848e880edcca9c9301e6f59f0aabae8c2e5e2a8144835a52093a664e",
+        "reportSha256": "b5260e87f1617efdbbed37399073bcf2ae54810c98a0155df1f3786c7fce0922"
+      },
+      "naive": {
+        "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+        "policySha256": "a2b82a7b9e1bc09740da44cbee80d346b6479ae629e60207b0c184d1ea9672b3",
+        "reportSha256": "a4469c47610d87f51230beb92e55d0e74fe615fb5bc5ea6cd2029603a500e6d5"
+      },
+      "repaired": {
+        "contractSha256": "a760854595dfcb876e57d1031dcfd5c05cdd1dbb3e201842ea626c06f4f7108b",
+        "policySha256": "3f557e9edd77c9ed5d4eca51a46897bcff6acdd45618f851ebedcd04d43b085f",
+        "reportSha256": "0b58830e0ed7e27da216ce1c8b01a16c07e3daf2516791ae60d0b78bb67bcfb6"
+      }
+    }
+  },
+  "studio": {
+    "contractSha256": "333c6aab33e214ed36d05f048c66535e8ef2e7a1bcfaf49a93b187b77877ef61",
+    "policySha256": "3f557e9edd77c9ed5d4eca51a46897bcff6acdd45618f851ebedcd04d43b085f",
+    "reportSha256": "96d7c89eab5911dfbc1b52ee556092a9afee69a7c3536c8cb4c57b481dbf3b33"
+  }
+}

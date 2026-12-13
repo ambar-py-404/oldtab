@@ -1,3 +1,4 @@
+import type { ReportEvidence } from './protocol.js';
 import type { AuditReport } from '@oldtab/core';
 import type { RepairProposal, UpdatePolicy } from '@oldtab/fixtures';
 
@@ -28,10 +29,9 @@ export interface StudioPolicy {
   origin: string;
   report: AuditReport;
   digest: string;
-  canonical: string;
   recorded: boolean;
 }
 
 export type StudioResponse =
-  | { state: 'complete'; baseline: StudioPolicy; naive: StudioPolicy; repair: StudioPolicy }
+  | { state: 'complete'; baseline: StudioPolicy; naive: StudioPolicy; repair: StudioPolicy; evidence: ReportEvidence }
   | { state: 'error'; message: string };

@@ -1,7 +1,7 @@
-import { audit, canonicalize, replay, sha256 } from '@oldtab/core';
-import type { AuditReport } from '@oldtab/core';
+import { audit, replay } from '@oldtab/core';
+import { recorded, reportEvidence } from './evidence-data.js';
 import {
-  baselineOrderAdapter, customOrderCaseId, customOrderContract, naiveDemoAdapter,
+  baselineOrderAdapter, baselinePolicy, customOrderCaseId, customOrderContract, naiveDemoAdapter, naivePolicy, referencePolicy,
   repairedOrderAdapter, saveOrderInstruction, suites,
 } from '@oldtab/fixtures';
 import type { WorkbenchCommand, WorkbenchResponse } from './protocol.js';
@@ -12,16 +12,16 @@ function send(response: WorkbenchResponse): void {
   self.postMessage(response);
 }
 
-async function evidence(report: AuditReport) {
-  return { report, canonical: canonicalize(report), digest: await sha256(report) };
-}
+const policies = { baseline: baselinePolicy, naive: naivePolicy, repaired: referencePolicy };
 
 self.addEventListener('message', async ({ data }: MessageEvent<WorkbenchCommand>) => {
   try {
     if (data.action === 'matrix') {
       const adapter = adapters[data.policy];
       const runs = await Promise.all(data.domains.map(async (domain) => ({
-        domain, policy: data.policy, ...await evidence(await audit(suites[domain], adapter)),
+        domain, ...await reportEvidence(suites[domain], await audit(suites[domain], adapter), {
+          name: data.policy, policy: policies[data.policy], pin: recorded.matrix[domain][data.policy],
+        }),
       })));
       send({ action: 'matrix-result', runs });
       return;
@@ -36,9 +36,13 @@ self.addEventListener('message', async ({ data }: MessageEvent<WorkbenchCommand>
       return;
     }
 
-    const report = await replay(customOrderContract(stored), adapters[data.policy], customOrderCaseId);
+    const contract = customOrderContract(stored);
+    const report = await replay(contract, adapters[data.policy], customOrderCaseId);
+    const evidence = await reportEvidence(contract, report, {
+      name: data.policy, policy: policies[data.policy], caseId: customOrderCaseId,
+    });
     send({ action: 'result', run: {
-      policy: data.policy, instruction: stored, ...await evidence(report),
+      ...evidence, policy: data.policy, instruction: stored,
     } });
   } catch (error) {
     send({

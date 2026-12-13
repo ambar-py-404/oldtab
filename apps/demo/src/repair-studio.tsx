@@ -77,10 +77,7 @@ export function RepairStudio({ onVerification }: { onVerification(result?: Repor
     worker.current = process;
     const finish = (response: StudioResponse) => {
       setResult(response);
-      if (response.state === 'complete') {
-        const { report, canonical, digest } = response.repair;
-        onVerification({ policy: 'repaired', report, canonical, digest });
-      }
+      if (response.state === 'complete') onVerification(response.evidence);
       setPending(false);
       process.terminate();
       worker.current = null;
@@ -96,7 +93,7 @@ export function RepairStudio({ onVerification }: { onVerification(result?: Repor
       <button type="button" className="button primary" disabled={pending} onClick={run}>Verify policies</button>
     </div>
     <p className="studio-status" role="status" aria-atomic="true">
-      {pending ? 'Verifying both domains…' : verified ? 'Verification complete'
+      {pending ? 'Verifying both domains…' : verified ? verified.evidence.evidence?.parity === 'mismatch' ? 'Verification complete · recorded digest mismatch' : 'Verification complete'
         : result?.state === 'error' ? result.message : ''}
     </p>
     <div className="studio-grid">

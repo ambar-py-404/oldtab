@@ -1,4 +1,4 @@
-import type { AuditReport } from '@oldtab/core';
+import type { AuditReport, RecordedReport, compareEvidence } from '@oldtab/core';
 
 export const domainNames = { order: 'E-commerce Order', billing: 'User Billing Profile' } as const;
 export const policyNames = {
@@ -14,11 +14,24 @@ export type WorkbenchCommand =
   | { action: 'replay'; policy: LabPolicy; previous: string; instruction: string }
   | { action: 'matrix'; domains: readonly Domain[]; policy: Policy };
 
+export interface VaultEvidence {
+  bundle: string;
+  bundleSha256: string;
+  fileSha256: string;
+  snippet: string;
+  recorded: (RecordedReport & { revision: string }) | null;
+  parity: ReturnType<typeof compareEvidence>;
+  scope: 'Frozen suite' | 'Custom one-case replay';
+  witnessCount: number;
+  proposalCount: number;
+}
+
 export interface ReportEvidence {
   policy: Policy;
   report: AuditReport;
   canonical: string;
   digest: string;
+  evidence: VaultEvidence | null;
 }
 
 export interface LabRun extends ReportEvidence {

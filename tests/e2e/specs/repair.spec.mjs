@@ -1,13 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../production-fixture.mjs';
 
-test('Repair Studio verifies three recorded policies over the entire frozen suite offline', async ({ page, baseURL }) => {
-  const unexpected = [];
-  page.on('pageerror', (error) => unexpected.push(error.message));
-  await page.route('**/*', async (route) => {
-    if (new URL(route.request().url()).origin === new URL(baseURL).origin) await route.continue();
-    else { unexpected.push(route.request().url()); await route.abort(); }
-  });
+test('Repair Studio verifies three recorded policies over the entire frozen suite offline', async ({ page }) => {
   await page.goto('./#/repair');
   await expect(page.getByRole('heading', { name: 'CEGIS Repair Studio' })).toBeVisible();
   await page.getByRole('button', { name: 'Verify policies' }).click();
@@ -35,5 +29,4 @@ test('Repair Studio verifies three recorded policies over the entire frozen suit
   expect(readFileSync(await (await downloaded).path()).equals(cliBytes)).toBe(true);
   await page.getByRole('link', { name: 'CEGIS Repair Studio' }).click();
   await expect(page.getByRole('status')).toContainText('Verification complete');
-  expect(unexpected).toEqual([]);
 });

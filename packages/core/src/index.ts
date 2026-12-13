@@ -204,3 +204,6 @@ export function audit(contract: AuditContract, adapter: OldTabAdapter): Promise<
 export function replay(contract: AuditContract, adapter: OldTabAdapter, caseId: string): Promise<AuditReport> {
   return run(contract, adapter, caseId);
 }
+
+export { compareEvidence, createEvidenceBundle } from './evidence.js';
+export type { EvidenceBundle, RecordedReport } from './evidence.js';

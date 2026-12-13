@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CaseExecution } from '@oldtab/core';
 import { Code } from './code.js';
+import { EvidenceVault } from './evidence-vault.js';
 import { FailureMatrix } from './failure-matrix.js';
 import { RepairStudio } from './repair-studio.js';
 import type { SelectedClass } from './failure-matrix.js';
@@ -32,28 +33,7 @@ function instructionText(value: unknown): string {
 
 
 function PanelTitle({ version, children }: { version: string; children: ReactNode }) {
-  return <div className="panel-heading"><h2>{children}</h2><span className="version">{version}</span></div>;
-}
-
-function Evidence({ run }: { run: ReportEvidence | undefined }) {
-  const [download, setDownload] = useState<string>();
-  useEffect(() => {
-    if (!run) return;
-    const url = URL.createObjectURL(new Blob([run.canonical], { type: 'application/json' }));
-    setDownload(url);
-    return () => URL.revokeObjectURL(url);
-  }, [run]);
-  if (!run) return <p className="empty">Run a replay or verify a frozen suite to collect evidence.</p>;
-  const witness = run.report.smallest.overall;
-  return <article className="panel auxiliary">
-    <h2>Canonical report</h2>
-    <dl className="evidence-list">
-      <div><dt>Report SHA-256</dt><dd><code aria-label="Report SHA-256">{run.digest}</code></dd></div>
-      <div><dt>Contract SHA-256</dt><dd><code>{run.report.contractSha256}</code></dd></div>
-      {witness && <div><dt>Witness SHA-256</dt><dd><code>{witness.sha256}</code></dd></div>}
-    </dl>
-    {download && <a className="button secondary" href={download} download={'oldtab-' + run.policy + '.json'}>Download canonical report</a>}
-  </article>;
+  return <div className="panel-heading"><h2>{children}</h2><span className="version">{version === 'v2' ? 'Current client' : 'Legacy client'} · {version}</span></div>;
 }
 
 export function App() {
@@ -70,13 +50,16 @@ export function App() {
   const [matrixRuns, setMatrixRuns] = useState<Partial<Record<Policy, Partial<Record<Domain, MatrixRun>>>>>({});
   const [matrixNotice, setMatrixNotice] = useState('');
   const [studioRun, setStudioRun] = useState<ReportEvidence>();
-  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio'>('lab');
+  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio' | 'capture'>('capture');
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(activeRoute());
+    const onHashChange = () => {
+      setRoute(activeRoute());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -119,6 +102,10 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    document.title = views.find((view) => view.route === route)!.title + ' · Old Tab';
+  }, [route]);
+
   function dispatch(command: WorkbenchCommand) {
     if (!worker.current || pending) return;
     setPending(true);
@@ -128,7 +115,7 @@ export function App() {
   }
 
   const matrixRun = matrixRuns[matrixPolicy]?.[matrixDomain];
-  const showStudio = route === 'repair' || (route === 'evidence' && evidenceScope === 'studio');
+  const showStudio = route === 'repair' || (route === 'evidence' && (evidenceScope === 'studio' || evidenceScope === 'capture'));
   const showMatrix = route === 'matrix' || (route === 'evidence' && evidenceScope === 'matrix');
   const repaired = run?.policy === 'repaired';
   const result = execution(run);
@@ -154,11 +141,11 @@ export function App() {
       </div>
     </header>
 
-    <main id="workbench" tabIndex={-1} ref={main}>
+    <main id="workbench" data-view={route} tabIndex={-1} ref={main}>
       <div className="context"><span className="indicator" />
         {showStudio ? <>
           Order and Billing Profile <span className="divider">/</span> Frozen suite
-          {studioRun && <><span className="divider">/</span> Verified repair · {studioRun.report.verdict}</>}
+          {studioRun && <><span className="divider">/</span> {studioRun.evidence?.parity === 'match' ? 'Verified repair' : 'Browser replay'} · {studioRun.report.verdict}</>}
         </> : showMatrix ? <>
           {domainNames[matrixDomain]} <span className="divider">/</span> Frozen suite
           <span className="divider">/</span> {policyNames[matrixPolicy]}{matrixRun && ' · ' + matrixRun.report.verdict}
@@ -240,8 +227,8 @@ export function App() {
           setEvidenceScope('studio');
         }}
       /></div>
-      {route === 'evidence' && <Evidence run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}
+      {route === 'evidence' && <EvidenceVault loadCapture={evidenceScope === 'capture'} run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}
     </main>
-    <footer><span>Old Tab</span><span>Version skew workbench</span></footer>
+    <footer><span>Old Tab</span><span>Order and Billing Profile</span></footer>
   </>;
 }

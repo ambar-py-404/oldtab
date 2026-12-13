@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../production-fixture.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -64,15 +64,7 @@ test('runs both domains and inspects the selected scope and its pinned smallest 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
-test('production browser bytes match the real CLI for both domains under all three policies', async ({ page, baseURL }) => {
-  const unexpected = [];
-  page.on('pageerror', (error) => unexpected.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') unexpected.push(message.text()); });
-  await page.route('**/*', async (route) => {
-    const url = route.request().url();
-    if (new URL(url).origin === new URL(baseURL).origin) await route.continue();
-    else { unexpected.push(url); await route.abort(); }
-  });
+test('production browser bytes match the real CLI for both domains under all three policies', async ({ page }) => {
   await page.goto('./#/matrix');
   const selector = page.getByRole('combobox', { name: 'Domain' });
   await expect(selector).toBeVisible();
@@ -87,10 +79,9 @@ test('production browser bytes match the real CLI for both domains under all thr
       await page.getByRole('link', { name: 'Download canonical report' }).click();
       const bytes = readFileSync(await (await downloadPromise).path());
       expect(bytes.equals(cliReport(domain, policy))).toBe(true);
-      await expect(page.getByLabel('Report SHA-256')).toHaveText(createHash('sha256').update(bytes).digest('hex'));
+      await expect(page.getByLabel('Browser digest')).toHaveText(createHash('sha256').update(bytes).digest('hex'));
       await page.getByRole('link', { name: 'Failure Matrix' }).click();
       await expect(page.getByRole('combobox', { name: 'Policy' })).toHaveValue(policy);
     }
   }
-  expect(unexpected).toEqual([]);
 });

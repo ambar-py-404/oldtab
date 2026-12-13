@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../production-fixture.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,15 +10,7 @@ const entry = fileURLToPath(new URL('../../../packages/cli/dist/index.js', impor
 const adapters = import.meta.resolve('@oldtab/fixtures');
 const note = '北口へ 🪴 — ring twice';
 
-test('shows a 200 clobber and a repaired replay with identical CLI and browser bytes', async ({ page, baseURL }) => {
-  const unexpected = [];
-  page.on('pageerror', (error) => unexpected.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') unexpected.push(message.text()); });
-  await page.route('**/*', async (route) => {
-    if (new URL(route.request().url()).origin === new URL(baseURL).origin) await route.continue();
-    else { unexpected.push(route.request().url()); await route.abort(); }
-  });
-
+test('shows a 200 clobber and a repaired replay with identical CLI and browser bytes', async ({ page }) => {
   const start = Date.now();
   await page.goto('./#/lab');
   await page.getByRole('textbox', { name: 'Delivery instruction' }).fill(note);
@@ -63,11 +55,10 @@ test('shows a 200 clobber and a repaired replay with identical CLI and browser b
       }
 
       expect(browserBytes.equals(cliBytes)).toBe(true);
-      await expect(page.getByLabel('Report SHA-256')).toHaveText(createHash('sha256').update(browserBytes).digest('hex'));
+      await expect(page.getByLabel('Browser digest')).toHaveText(createHash('sha256').update(browserBytes).digest('hex'));
       if (policy === 'baseline') await page.getByRole('link', { name: 'Live Skew Lab' }).click();
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  expect(unexpected).toEqual([]);
 });
 
 test('keyboard navigation and refresh reach all four hash routes', async ({ page }) => {
@@ -76,11 +67,17 @@ test('keyboard navigation and refresh reach all four hash routes', async ({ page
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
-  for (const name of ['Failure Matrix', 'CEGIS Repair Studio', 'Evidence Vault', 'Live Skew Lab']) {
+    await page.evaluate(() => document.fonts.ready);
+  const fonts = await page.evaluate(() => performance.getEntriesByType('resource')
+    .map(({ name }) => name).filter((url) => url.endsWith('.woff2')));
+  expect(fonts.some((url) => /\/oldtab\/.*geist/.test(url))).toBe(true);
+  expect(fonts.some((url) => /\/oldtab\/.*ibm-plex-mono/.test(url))).toBe(true);
+  for (const [hash, name] of [['matrix', 'Failure Matrix'], ['repair', 'CEGIS Repair Studio'], ['evidence', 'Evidence Vault'], ['lab', 'Live Skew Lab']]) {
     const link = page.getByRole('link', { name });
     await link.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await page.goto('./#/' + hash);
     await page.reload();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
