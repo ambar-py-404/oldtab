@@ -1,3 +1,4 @@
+import { Icon } from './icon.js';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CaseExecution, JsonObject } from '@oldtab/core';
@@ -33,7 +34,11 @@ function instructionText(value: unknown): string {
 
 
 function PanelTitle({ version, children }: { version: string; children: ReactNode }) {
-  return <div className="panel-heading"><h2>{children}</h2><span className="version">{version === 'v2' ? 'Current client' : 'Legacy client'} · {version}</span></div>;
+  return <div className="panel-heading">
+    <span className="lights" aria-hidden="true"><i /><i /><i /></span>
+    <h2><Icon name="tab" />{children}</h2>
+    <span className="version">{version} · {version === 'v2' ? 'Current' : 'Stale'}</span>
+  </div>;
 }
 
 export function App() {
@@ -148,8 +153,9 @@ export function App() {
         <a className="brand" href="#/lab"><span className="mark" aria-hidden="true"><i /><i /></span>Old Tab</a>
         <nav aria-label="Workbench">
           {views.map((view) => <a key={view.route} href={'#/' + view.route}
-            aria-current={route === view.route ? 'page' : undefined}>{view.title}</a>)}
+            aria-current={route === view.route ? 'page' : undefined}><Icon name={view.route} />{view.title}</a>)}
         </nav>
+        <span className="local"><i />Runs locally</span>
       </div>
     </header>
 
@@ -162,14 +168,14 @@ export function App() {
           {domainNames[matrixDomain]} <span className="divider">/</span> Frozen suite
           <span className="divider">/</span> {policyNames[matrixPolicy]}{matrixRun && ' · ' + matrixRun.report.verdict}
         </> : <>
-          Order <span className="divider">/</span> Custom one-case replay
+          E-commerce Order <span className="divider">/</span> Custom one-case replay
           {run && <><span className="divider">/</span> {repaired ? 'Retain omitted fields' : 'Baseline'} · {run.report.verdict}</>}
         </>}
       </div>
       <h1>{views.find((view) => view.route === route)?.title}</h1>
 
       {route === 'lab' && <>
-        <p className="intro">A save can return <strong>200 OK</strong> and still erase a customer’s delivery instruction.</p>
+        <p className="intro">Save an instruction, then save from yesterday’s tab. What survives a <strong>200 OK</strong>?</p>
         <div className="tab-grid">
           <section className="panel today">
             <PanelTitle version="v2">Today’s Tab</PanelTitle>
@@ -179,39 +185,62 @@ export function App() {
             }}>
               <label htmlFor="instruction">Delivery instruction</label>
               <textarea id="instruction" value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} />
-              <button type="submit" className="button secondary" disabled={pending}>Save instruction</button>
+              <button type="submit" className="button secondary" disabled={pending}><Icon name="save" />Save instruction</button>
             </form>
           </section>
           <section className="panel yesterday">
             <PanelTitle version="v1">Yesterday’s Tab</PanelTitle>
             <label htmlFor="recipient">Recipient</label>
-            <input id="recipient" value="Bea" readOnly />
+            <div className="recipient-edit">
+              {stored.recipient !== 'Bea' && <><span aria-hidden="true">{String(stored.recipient)}</span><Icon name="arrow" /></>}
+              <input id="recipient" value="Bea" readOnly />
+              <small>{stored.recipient === 'Bea' ? 'Saved' : 'Preloaded edit'}</small>
+            </div>
             <button type="button" className="button primary" disabled={pending} onClick={() =>
               dispatch({ action: 'replay', policy: 'baseline', record: stored })}>
-              Save from Yesterday’s Tab <span aria-hidden="true">↗</span>
+              Save from Yesterday’s Tab <Icon name="arrow" />
             </button>
           </section>
         </div>
       </>}
 
-      {route === 'lab' && <div className="notice" role="status" aria-atomic="true">
-        {pending ? 'Running the verifier…' : notice || (result && <div className={'result ' + (failed ? 'loss' : 'kept')} key={run?.digest}>
-          <div className="result-verdict">
-            <span className="http">{result.status}{result.status === 200 ? ' OK' : ''}</span>
-            <strong>{outcome}</strong>
-          </div>
-          <div className="storage-change">
-            {failed
-              ? <><del>{instructionText(result.before.deliveryInstructions)}</del><span className="arrow" aria-hidden="true">→</span><span className="absent">{instructionText(result.after.deliveryInstructions)}</span></>
-              : <span className="preserved">{instructionText(result.after.deliveryInstructions)}</span>}
-          </div>
-        </div>)}
-      </div>}
+      {route === 'lab' && <section className="storage" aria-label="Storage comparison">
+        <div className="storage-heading">
+          <h2><Icon name="storage" />Order storage</h2>
+          <code>/orders/1</code>
+        </div>
+        <div className="notice" role="status" aria-atomic="true">
+          {pending ? 'Running the verifier…' : notice || (result && (
+            <div className={'result ' + (failed ? 'loss' : 'kept')} key={run?.digest}>
+              <div className="result-verdict">
+                <span className="http">{result.status}{result.status === 200 ? ' OK' : ''}</span>
+                <strong><Icon name={failed ? 'warning' : 'check'} />{outcome}</strong>
+              </div>
+              <div className="storage-change">
+                <div><small>Before</small>
+                  {failed ? <del>{instructionText(result.before.deliveryInstructions)}</del>
+                    : <span>{instructionText(result.before.deliveryInstructions)}</span>}
+                </div>
+                <Icon name="arrow" />
+                <div><small>After</small>
+                  <span>{instructionText(result.after.deliveryInstructions)}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {(!result || notice) && <dl className="stored">
+          <div><dt>Recipient</dt><dd>{String(stored.recipient)}</dd></div>
+          <div><dt>Delivery instruction</dt><dd>{instructionText(stored.deliveryInstructions)}</dd></div>
+        </dl>}
+        {result && <div className="action-row">
+          <button className="button primary" type="button" disabled={!baseline || pending} onClick={repair}>
+            <Icon name="replay" />Replay with Repair
+          </button>
+        </div>}
+      </section>}
 
       {route === 'lab' && result && <>
-        <div className="action-row">
-          <button className="button primary" type="button" disabled={!baseline || pending} onClick={repair}>Replay with Repair <span aria-hidden="true">↻</span></button>
-        </div>
         <details open={inspect} onToggle={(event) => setInspect(event.currentTarget.open)}>
           <summary>Inspect request and storage</summary>
           <div className="request-line"><span>{result.request.method}</span> {result.request.path}</div>
@@ -230,7 +259,7 @@ export function App() {
         onPolicy={(policy) => { setMatrixPolicy(policy); setEvidenceScope('matrix'); setMatrixNotice(''); }}
         onSelect={(selection) => { setSelectedClass(selection); setEvidenceScope('matrix'); }}
         onRun={(both) => dispatch({ action: 'matrix', domains: both ? ['order', 'billing'] : [matrixDomain], policy: matrixPolicy })}
-        pending={pending} notice={matrixNotice} run={matrixRun}
+        pending={pending} notice={matrixNotice} run={matrixRun} runs={matrixRuns[matrixPolicy] ?? {}}
       />}
 
       <div hidden={route !== 'repair'}><RepairStudio
@@ -247,6 +276,6 @@ export function App() {
       /></div>
       {route === 'evidence' && <EvidenceVault loadCapture={evidenceScope === 'capture'} run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}
     </main>
-    <footer><span>Old Tab</span><span>Order and Billing Profile</span></footer>
+    <footer><span>Old Tab</span><span>Verification runs in your browser</span></footer>
   </>;
 }

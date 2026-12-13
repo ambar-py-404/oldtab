@@ -1,3 +1,6 @@
+import { Icon } from './icon.js';
+import { baselinePolicy, naivePolicy, referencePolicy } from '@oldtab/fixtures';
+import type { RepairProposal } from '@oldtab/fixtures';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Observation, Witness } from '@oldtab/core';
@@ -32,23 +35,42 @@ function ClearWitness({ witness }: { witness: Witness }) {
   </details>;
 }
 
-function PolicyCard({ name, origin, result, children }: {
-  name: string; origin: string; result: StudioPolicy | undefined; children?: ReactNode;
+function PolicyCard({ name, origin, result, preview, children }: {
+  preview: StudioPolicy['policy'] | RepairProposal;
+  name: string;
+  origin: string;
+  result: StudioPolicy | undefined;
+  children?: ReactNode;
 }) {
   const counts = result?.report.counts;
-  return <section className="panel studio-card" aria-label={name}>
-    <h2>{name}</h2>
+  const policy = result?.policy ?? preview;
+  const accepted = result?.report.verdict === 'pass';
+  return <section className="panel studio-card" aria-label={name} data-verdict={result?.report.verdict}>
+    <h2>{name === 'Repair' && repairCapture ? 'Codex repair' : name}</h2>
     <p className="studio-origin">{result?.origin ?? origin}</p>
-    {result && counts && <>
-      <p className={'matrix-verdict ' + result.report.verdict}>
-        {result.report.verdict === 'pass' ? 'Pass' : 'Rejected'} · {counts.passed} passed · {counts.failed} failed
-      </p>
-      <p className="studio-scope">{counts.executed} executed · {counts.excluded} excluded</p>
-      <dl className="studio-fields">
-        {Object.entries(fields).map(([field, label]) => <div key={field}>
-          <dt>{label}</dt><dd><code>{result.policy[field as keyof typeof fields]}</code></dd>
-        </div>)}
-      </dl>
+    {result && counts ? <div className="studio-results">
+      <span className={'matrix-verdict ' + result.report.verdict}>
+        <Icon name={accepted ? 'check' : 'warning'} />{accepted ? 'Accepted' : 'Rejected'}
+      </span>
+      <p>{counts.passed} passed · {counts.failed} failed</p>
+      <p>{counts.executed} executed · {counts.excluded} excluded</p>
+    </div> : <p className="studio-pending">Awaiting verification</p>}
+    <dl className="studio-fields">
+      {Object.entries(fields).map(([field, label]) => {
+        const key = field as keyof typeof fields;
+        const value = 'ops' in policy
+          ? policy.ops.find(({ path }) => path === '/' + key)?.value ?? baselinePolicy[key]
+          : policy[key];
+        const changed = value !== baselinePolicy[key];
+        return <div key={field} data-field={field}>
+          <dt>{label}</dt>
+          <dd>{changed && <><s>{baselinePolicy[key]}</s><Icon name="arrow" /></>}
+            <code>{value}</code>
+          </dd>
+        </div>;
+      })}
+    </dl>
+    {result && <>
       {result.recorded && <p className="studio-parity">Matches recorded CLI digest</p>}
       <details className="studio-report">
         <summary>Report digest</summary>
@@ -58,6 +80,9 @@ function PolicyCard({ name, origin, result, children }: {
     </>}
   </section>;
 }
+
+const controlPreview = repairCapture?.naive?.proposal ?? repairCapture?.control?.proposal ?? naivePolicy;
+const repairPreview = repairCapture?.accepted?.proposal ?? referencePolicy;
 
 export function RepairStudio({ onStart, onVerification }: {
   onStart(): number;
@@ -93,18 +118,18 @@ export function RepairStudio({ onStart, onVerification }: {
   return <div className="studio">
     <div className="studio-toolbar">
       <p>Run all three policies against the frozen Order and Billing Profile suite.</p>
-      <button type="button" className="button primary" disabled={pending} onClick={run}>Verify policies</button>
+      <button type="button" className="button primary" disabled={pending} onClick={run}><Icon name="play" />Verify policies</button>
     </div>
     <p className="studio-status" role="status" aria-atomic="true">
       {pending ? 'Verifying both domains…' : verified ? verified.evidence.evidence?.parity === 'mismatch' ? 'Verification complete · recorded digest mismatch' : 'Verification complete'
         : result?.state === 'error' ? result.message : ''}
     </p>
     <div className="studio-grid">
-      <PolicyCard name="Baseline" origin="Frozen baseline" result={verified?.baseline} />
-      <PolicyCard name="Naive empty-value proposal" origin={repairCapture?.naive ? 'Recorded Codex proposal' : 'Scripted negative control'} result={verified?.naive}>
+      <PolicyCard name="Baseline" preview={baselinePolicy} origin="Frozen baseline" result={verified?.baseline} />
+      <PolicyCard name="Naive empty-value proposal" preview={controlPreview} origin={repairCapture?.naive ? 'Recorded Codex proposal' : 'Scripted negative control'} result={verified?.naive}>
         {clear && <ClearWitness witness={clear} />}
       </PolicyCard>
-      <PolicyCard name="Repair" origin={origin} result={verified?.repair} />
+      <PolicyCard name="Repair" preview={repairPreview} origin={origin} result={verified?.repair} />
     </div>
   </div>;
 }

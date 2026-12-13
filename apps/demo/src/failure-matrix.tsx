@@ -1,7 +1,13 @@
+import { useRef } from 'react';
+import { Icon } from './icon.js';
 import type { AuditReport, Observation, Witness } from '@oldtab/core';
 import { domainNames, policyNames } from './protocol.js';
 import type { Domain, MatrixRun, Policy } from './protocol.js';
 import { Code } from './code.js';
+
+const domains: Domain[] = ['order', 'billing'];
+const policies: Policy[] = ['baseline', 'naive', 'repaired'];
+const shortNames = { baseline: 'Baseline', naive: 'Naive Trap', repaired: 'Reference' };
 
 const classes = [
   { id: 'omission', prefix: 'omit', title: 'Omitted field clobber' },
@@ -77,10 +83,12 @@ interface MatrixProps {
   onRun(both: boolean): void;
   pending: boolean;
   notice: string;
+  runs: Partial<Record<Domain, MatrixRun>>;
   run: MatrixRun | undefined;
 }
 
-export function FailureMatrix({ domain, policy, selected, onDomain, onPolicy, onSelect, onRun, pending, notice, run }: MatrixProps) {
+export function FailureMatrix({ domain, policy, selected, onDomain, onPolicy, onSelect, onRun, pending, notice, run, runs }: MatrixProps) {
+  const policySelect = useRef<HTMLSelectElement>(null);
   const report = run?.report;
   const rows = classes.map((kind) => ({ ...kind, scope: report && classScope(report, kind) }));
   const current = rows.find((row) => row.id === selected);
@@ -95,37 +103,67 @@ export function FailureMatrix({ domain, policy, selected, onDomain, onPolicy, on
             {Object.entries(domainNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label>Policy
-          <select value={policy} onChange={(event) => onPolicy(event.target.value as Policy)}>
-            {Object.entries(policyNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+        <div className="policy-picker">
+          <label htmlFor="policy">Policy</label>
+          <div className="segments">
+            {policies.map((id) => id === policy
+              ? <select key="policy" ref={policySelect} id="policy" value={policy} aria-label="Policy" onChange={(event) => onPolicy(event.target.value as Policy)}>
+                  {policies.map((item) => <option key={item} value={item} aria-label={policyNames[item]}>{shortNames[item]}</option>)}
+                </select>
+              : <button type="button" key={id} onClick={() => {
+                  onPolicy(id);
+                  policySelect.current?.focus();
+                }}>{shortNames[id]}</button>)}
+          </div>
+        </div>
         <div className="matrix-actions">
-          <button className="button primary" type="button" disabled={pending} onClick={() => onRun(false)}>Run selected domain</button>
+          <button className="button primary" type="button" disabled={pending} onClick={() => onRun(false)}><Icon name="play" />Run selected domain</button>
           <button className="button secondary" type="button" disabled={pending} onClick={() => onRun(true)}>Run both domains</button>
         </div>
       </div>
 
       <div className="matrix-summary">
         <p role="status" aria-atomic="true">{pending ? 'Running the verifier…' : notice}</p>
-        {report && <p>{report.counts.executed} executed <span>·</span> {report.counts.failed} failed <span>·</span> {report.counts.excluded} excluded</p>}
+        {report && <p>{domain === 'order' ? 'Order' : 'Billing'} · {report.counts.executed} executed <span>·</span> {report.counts.failed} failed <span>·</span> {report.counts.excluded} excluded</p>}
       </div>
 
       <table aria-label="Failure classes">
-        <thead><tr><th scope="col">Failure class</th><th scope="col">Policy</th><th scope="col">Executed</th><th scope="col">Verdict</th></tr></thead>
-        <tbody>{rows.map(({ id, title, scope }) => {
-          const verdict = scope?.verdict ?? 'Pending';
-          return <tr key={id} data-selected={selected === id} onClick={() => onSelect(id)}>
-            <th scope="row"><button type="button" className="matrix-cell" aria-pressed={selected === id}>{title}</button></th>
-            <td className="matrix-policy">{policyNames[policy]}</td>
-            <td className="matrix-number">{scope?.counts.executed ?? '—'}</td>
-            <td><span className={'matrix-verdict ' + verdict.toLowerCase()}>{verdict}</span></td>
-          </tr>;
-        })}</tbody>
+        <thead><tr>
+          <th scope="col">Failure class</th>
+          {domains.map((id) => <th key={id} scope="col" aria-label={domainNames[id]}>
+            {id === 'order' ? 'Order' : 'Billing'}
+          </th>)}
+        </tr></thead>
+        <tbody>{rows.map((row) => (
+          <tr key={row.id} data-selected={selected === row.id}>
+            <th scope="row"><button type="button" className="matrix-cell" aria-pressed={selected === row.id}
+              onClick={() => onSelect(row.id)}>{row.title}</button></th>
+            {domains.map((id) => {
+              const other = runs[id];
+              const cell = other && classScope(other.report, row);
+              const verdict = cell?.verdict ?? 'Pending';
+              const count = cell?.counts.executed ?? '—';
+              return <td key={id}>
+                <button type="button" aria-pressed={domain === id && selected === row.id}
+                  aria-label={domainNames[id] + ' · ' + verdict + ' · ' + count + ' executed'}
+                  onClick={() => {
+                    if (id !== domain) onDomain(id);
+                    onSelect(row.id);
+                  }}>
+                  <span key={verdict} className={'matrix-verdict ' + verdict.toLowerCase()}>
+                    {verdict}{id !== domain && <span className="sr"> in {domainNames[id]}</span>}
+                  </span>
+                  <span className="matrix-number">{count}<span> executed</span></span>
+                </button>
+              </td>;
+            })}
+          </tr>
+        ))}</tbody>
       </table>
     </section>
 
-    <section className="panel matrix-detail" aria-label="Case evidence">
+    <section key={domain + policy + selected} className="panel matrix-detail" aria-label="Case evidence">
+      <div className="eyebrow">{domainNames[domain]} · {shortNames[policy]}</div>
       <h2>{current?.title}</h2>
       {scope ? <>
         <dl className="matrix-counts">{Object.entries(countLabels).map(([key, label]) => (
