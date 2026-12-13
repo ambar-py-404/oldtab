@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, open, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { audit, canonicalize, parseJson, sha256, validateAdapter } from '@oldtab/core';
 import type { AuditContract, AuditReport, OldTabAdapter, Witness } from '@oldtab/core';
@@ -6,6 +6,9 @@ import { applyProposal, bundledSuite, repairSchema, scriptedProposal, validatePr
 import type { UpdatePolicy } from '@oldtab/fixtures';
 import { liveProposer, propose } from './codex.js';
 import type { Proposer } from './codex.js';
+
+// The reviewed baseline captured in docs/evidence/slice-3/baseline.json.
+const frozenBaselineSha256 = 'f6980641848e880edcca9c9301e6f59f0aabae8c2e5e2a8144835a52093a664e';
 
 interface Attempt {
   attempt: number;
@@ -16,6 +19,23 @@ interface Attempt {
   witnessSha256?: string;
 }
 
+async function readCandidate(path: string): Promise<Buffer> {
+  const handle = await open(path, 'r');
+  try {
+    const limit = 65536;
+    const buffer = Buffer.alloc(limit + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const { bytesRead } = await handle.read({ buffer, offset, length: buffer.length - offset });
+      if (bytesRead === 0) return buffer.subarray(0, offset);
+      offset += bytesRead;
+    }
+    throw new TypeError('Repair JSON exceeded the proposal size limit');
+  } finally {
+    await handle.close();
+  }
+}
+
 export async function runRepair(
   contract: AuditContract, adapter: OldTabAdapter, module: Record<string, unknown>, out: string,
   proposer = liveProposer(),
@@ -24,8 +44,10 @@ export async function runRepair(
   if (contractSha256 !== await sha256(bundledSuite)) throw new TypeError('Repair requires the complete frozen Order and Billing contract');
   const factory = module.createAdapter as ((policy: UpdatePolicy) => unknown) | undefined;
   if (typeof factory !== 'function') throw new TypeError('A repair adapter must export createAdapter and baselinePolicy');
-  const baseline = module.baselinePolicy as UpdatePolicy;
+  const baselineJson = canonicalize(module.baselinePolicy);
+  const baseline = Object.freeze(parseJson(baselineJson)) as unknown as UpdatePolicy;
   const baselineSha256 = await sha256(baseline);
+  if (baselineSha256 !== frozenBaselineSha256) throw new TypeError('Repair requires the frozen baseline policy');
   const baselineFields = scriptedProposal(baselineSha256, 'naive').ops;
   validateProposal({
     schemaVersion: 'oldtab-repair/1', baselineSha256,
@@ -90,6 +112,10 @@ export async function runRepair(
   const baselineReport = await audit(contract, adapter);
   baselineReportSha256 = await recordReport('baseline-report.json', baselineReport);
   requireComplete(baselineReport);
+  const reconstructed = await auditPolicy(baseline);
+  if (canonicalize(reconstructed) !== canonicalize(baselineReport)) {
+    throw new Error('Default adapter and factory baseline reports differ');
+  }
 
   const control = scriptedProposal(baselineSha256, 'naive');
   await save('scripted-control-proposal.json', { origin: 'scripted-negative-control', proposal: control, proposalSha256: await sha256(control) });
@@ -122,8 +148,7 @@ export async function runRepair(
       await save(label + '-input.json', instruction);
       const candidatePath = join(output, label + '-candidate.raw');
       settings.usage = await propose(proposer, settings, output, join(output, 'proposal-schema.json'), candidatePath, canonicalize(instruction));
-      const bytes = await readFile(candidatePath);
-      if (bytes.length > 65536) throw new TypeError('Repair JSON exceeded the proposal size limit');
+      const bytes = await readCandidate(candidatePath);
       const proposal = validateProposal(parseJson(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)), baselineSha256);
       entry.proposalSha256 = await sha256(proposal);
       await save(label + '-proposal.json', proposal);

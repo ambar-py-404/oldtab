@@ -22,6 +22,9 @@ test('replays the published Codex proposal and the separately attributed negativ
   assert.deepEqual(provenance.attempts.map(({ attempt }) => attempt), bundle.attempts.map(({ attempt }) => attempt));
   assert.equal(provenance.attempts.at(-1).model, 'gpt-6.2-sol');
   assert.equal(provenance.attempts.at(-1).effort, 'medium');
+  assert.deepEqual(provenance.attempts.at(-1).usage, {
+    input_tokens: 27343, cached_input_tokens: 0, output_tokens: 139, reasoning_output_tokens: 0,
+  });
   const baselineSha256 = await sha256(baselinePolicy);
   assert.equal(bundle.manifest.baselineSha256, baselineSha256);
   assert.equal(bundle.manifest.contractSha256, await sha256(bundledSuite));

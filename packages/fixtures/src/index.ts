@@ -1,5 +1,5 @@
 import { validateContract } from '@oldtab/core';
-import type { AuditContract } from '@oldtab/core';
+import type { AuditContract, JsonObject } from '@oldtab/core';
 import orderDocument from './order-contract.json' with { type: 'json' };
 import orderSuiteDocument from './order-suite.json' with { type: 'json' };
 import billingSuiteDocument from './billing-suite.json' with { type: 'json' };
@@ -36,12 +36,13 @@ export const bundledSuite = freezeJson(validateContract({
   legacyDefaults: { v1: { ...suites.order.legacyDefaults?.v1, ...suites.billing.legacyDefaults?.v1 } },
 }));
 
-export function customOrderContract(instruction: string): AuditContract {
+export function customOrderContract(input: string | JsonObject): AuditContract {
   const baseline = orderContract.cases[0]!;
   return {
     domain: orderContract.domain,
     cases: [{
-      ...baseline, id: customOrderCaseId, seed: { ...baseline.seed, deliveryInstructions: instruction },
+      ...baseline, id: customOrderCaseId,
+      seed: typeof input === 'string' ? { ...baseline.seed, deliveryInstructions: input } : input,
     }],
     exclusions: [],
   };

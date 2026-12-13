@@ -37,5 +37,9 @@ if (mode === 'wrongValue') ops[1] = op('/objects', 'retain');
 if (mode === 'overBudget') ops.push(op('/objects', 'replace'));
 const proposal = { schemaVersion: 'oldtab-repair/1', baselineSha256: mode === 'stale' ? '0'.repeat(64) : input.baselineSha256, ops };
 const raw = JSON.stringify(proposal);
+if (mode === 'limit') {
+  writeFileSync(output, raw.padEnd(65536));
+  process.exit(0);
+}
 writeFileSync(output, mode === 'malformed' ? '{"ops":' : mode === 'duplicate' ? '{"ops":[],' + raw.slice(1) : raw);
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 30, output_tokens: 8 } }));

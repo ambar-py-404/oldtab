@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CaseExecution } from '@oldtab/core';
+import type { CaseExecution, JsonObject } from '@oldtab/core';
 import { Code } from './code.js';
 import { EvidenceVault } from './evidence-vault.js';
 import { FailureMatrix } from './failure-matrix.js';
 import { RepairStudio } from './repair-studio.js';
 import type { SelectedClass } from './failure-matrix.js';
 import { domainNames, policyNames } from './protocol.js';
-import type { Domain, LabRun, MatrixRun, Policy, ReportEvidence, WorkbenchCommand, WorkbenchResponse } from './protocol.js';
+import type { Domain, LabRun, MatrixRun, Policy, ReportEvidence, WorkbenchCommand, WorkbenchReply, WorkbenchRequest } from './protocol.js';
 
 const views = [
   { route: 'lab', title: 'Live Skew Lab' },
@@ -39,7 +39,7 @@ function PanelTitle({ version, children }: { version: string; children: ReactNod
 export function App() {
   const [route, setRoute] = useState<Route>(activeRoute);
   const [draft, setDraft] = useState('Use side door');
-  const [stored, setStored] = useState('Use side door');
+  const [stored, setStored] = useState<JsonObject>({ recipient: 'Ada', deliveryInstructions: 'Use side door' });
   const [run, setRun] = useState<LabRun>();
   const [baseline, setBaseline] = useState<LabRun>();
   const [notice, setNotice] = useState('');
@@ -54,6 +54,9 @@ export function App() {
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
+  const nextRunId = useRef(0);
+  const activeRunId = useRef<number | null>(null);
+  const studioRunId = useRef<number | null>(null);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -67,30 +70,33 @@ export function App() {
   useEffect(() => {
     const active = new Worker(new URL('./run.worker.ts', import.meta.url), { type: 'module' });
     worker.current = active;
-    active.onmessage = ({ data }: MessageEvent<WorkbenchResponse>) => {
+    active.onmessage = ({ data }: MessageEvent<WorkbenchReply>) => {
+      if (data.id !== activeRunId.current) return;
+      activeRunId.current = null;
       setPending(false);
       if (data.action === 'saved') {
-        setStored(data.instruction);
+        setStored(data.record);
         setNotice('Delivery instruction saved in Today’s Tab.');
       } else if (data.action === 'result') {
         setRun(data.run);
-        setEvidenceScope('lab');
-        setStored(data.run.instruction);
-        if (data.run.policy === 'baseline') setBaseline(data.run);
         const result = data.run.report.cases[0];
         if (result?.verdict === 'error') setNotice(result.error);
+        else if (result) {
+          setStored(result.execution.after);
+          if (data.run.policy === 'baseline') setBaseline(data.run);
+        }
       } else if (data.action === 'matrix-result') {
         const policy = data.runs[0]!.policy;
         setMatrixRuns((prior) => ({
           ...prior, [policy]: { ...prior[policy], ...Object.fromEntries(data.runs.map((result) => [result.domain, result])) },
         }));
-        setEvidenceScope('matrix');
         const scope = data.runs.length === 2 ? 'Both domains' : domainNames[data.runs[0]!.domain];
         setMatrixNotice(scope + ' finished · ' + policyNames[policy]);
       } else if (data.scope === 'matrix') setMatrixNotice(data.message);
       else setNotice(data.message);
     };
     active.onerror = () => {
+      activeRunId.current = null;
       setPending(false);
       const message = 'The verifier could not run. Reload the workbench to try again.';
       setNotice(message);
@@ -107,11 +113,15 @@ export function App() {
   }, [route]);
 
   function dispatch(command: WorkbenchCommand) {
-    if (!worker.current || pending) return;
+    if (!worker.current || activeRunId.current !== null) return;
+    const id = ++nextRunId.current;
+    activeRunId.current = id;
+    if (command.action === 'matrix') setEvidenceScope('matrix');
+    if (command.action === 'replay') setEvidenceScope('lab');
     setPending(true);
     if (command.action === 'matrix') setMatrixNotice('');
     else setNotice('');
-    worker.current.postMessage(command);
+    worker.current.postMessage({ id, command } satisfies WorkbenchRequest);
   }
 
   const matrixRun = matrixRuns[matrixPolicy]?.[matrixDomain];
@@ -120,10 +130,12 @@ export function App() {
   const repaired = run?.policy === 'repaired';
   const result = execution(run);
   const failed = run?.report.verdict === 'fail';
-  const outcome = failed ? 'Delivery instruction removed' : 'Delivery instruction preserved';
+  const outcome = failed ? 'Delivery instruction removed'
+    : result && Object.hasOwn(result.after, 'deliveryInstructions') ? 'Delivery instruction preserved' : 'No saved delivery instruction';
 
   function repair() {
-    if (baseline) dispatch({ action: 'replay', policy: 'repaired', previous: baseline.instruction, instruction: baseline.instruction });
+    const record = execution(baseline)?.before;
+    if (record) dispatch({ action: 'replay', policy: 'repaired', record });
   }
 
   return <>
@@ -163,7 +175,7 @@ export function App() {
             <PanelTitle version="v2">Today’s Tab</PanelTitle>
             <form onSubmit={(event) => {
               event.preventDefault();
-              dispatch({ action: 'save', previous: stored, instruction: draft });
+              dispatch({ action: 'save', record: stored, instruction: draft });
             }}>
               <label htmlFor="instruction">Delivery instruction</label>
               <textarea id="instruction" value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} />
@@ -175,7 +187,7 @@ export function App() {
             <label htmlFor="recipient">Recipient</label>
             <input id="recipient" value="Bea" readOnly />
             <button type="button" className="button primary" disabled={pending} onClick={() =>
-              dispatch({ action: 'replay', policy: 'baseline', previous: stored, instruction: draft })}>
+              dispatch({ action: 'replay', policy: 'baseline', record: stored })}>
               Save from Yesterday’s Tab <span aria-hidden="true">↗</span>
             </button>
           </section>
@@ -222,9 +234,15 @@ export function App() {
       />}
 
       <div hidden={route !== 'repair'}><RepairStudio
-        onVerification={(result) => {
-          setStudioRun(result);
+        onStart={() => {
+          const id = ++nextRunId.current;
+          studioRunId.current = id;
+          setStudioRun(undefined);
           setEvidenceScope('studio');
+          return id;
+        }}
+        onVerification={(id, result) => {
+          if (id === studioRunId.current) setStudioRun(result);
         }}
       /></div>
       {route === 'evidence' && <EvidenceVault loadCapture={evidenceScope === 'capture'} run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}

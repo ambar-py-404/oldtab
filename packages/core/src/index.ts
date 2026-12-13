@@ -69,32 +69,34 @@ export function validateAdapter(value: unknown): asserts value is OldTabAdapter 
   }
 }
 
-function protect(value: JsonValue, mutation: () => never): JsonValue {
-  if (value === null || typeof value !== 'object') return value;
-  for (const key of Object.keys(value)) {
-    Object.defineProperty(value, key, {
-      value: protect(Object.getOwnPropertyDescriptor(value, key)!.value as JsonValue, mutation),
-    });
+function inputFingerprint(value: JsonValue): string {
+  const state: (string | boolean)[] = [];
+  function visit(node: JsonValue): void {
+    if (node === null || typeof node !== 'object') return;
+    state.push(Object.isExtensible(node), Object.getPrototypeOf(node) === null);
+    for (const key of Object.keys(node).sort()) {
+      const property = Object.getOwnPropertyDescriptor(node, key)!;
+      state.push(key, property.writable === true, property.configurable === true);
+      visit(property.value as JsonValue);
+    }
   }
-  Object.freeze(value);
-  return new Proxy(value, {
-    set: mutation, deleteProperty: mutation, defineProperty: mutation, setPrototypeOf: mutation, preventExtensions: mutation,
-  });
+  // The encoder checks prototypes, accessors, cycles and hidden properties before traversal.
+  const json = canonicalize(value);
+  visit(value);
+  return json + '\n' + JSON.stringify(state);
 }
 
-async function invoke<T>(label: string, input: T, run: (immutable: T) => unknown): Promise<JsonValue> {
-  let touched = false;
-  const failMutation = (): never => {
-    touched = true;
-    throw new TypeError(label + ' attempted to mutate its input');
-  };
-  const immutable = protect(cloneJson(input), failMutation) as T;
+async function invoke<T>(label: string, input: T, run: (isolated: T) => unknown): Promise<JsonValue> {
+  const isolated = cloneJson(input);
+  const before = inputFingerprint(isolated);
   try {
-    return cloneJson(await run(immutable));
+    return cloneJson(await run(isolated as T));
   } catch (error) {
     throw new Error(label + ': ' + (error instanceof Error ? error.message : String(error)));
   } finally {
-    if (touched) failMutation();
+    let after: string | undefined;
+    try { after = inputFingerprint(isolated); } catch { /* Invalid JSON signals a mutation. */ }
+    if (after !== before) throw new TypeError(label + ' attempted to mutate its input');
   }
 }
 

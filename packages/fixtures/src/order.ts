@@ -1,8 +1,8 @@
 import type { JsonObject } from '@oldtab/core';
 import baseline from './baseline.js';
 
-export function saveOrderInstruction(previous: string, next: string): JsonObject {
-  const record = { recipient: 'Ada', deliveryInstructions: previous };
+export function saveOrderInstruction(previous: string | JsonObject, next: string): JsonObject {
+  const record = typeof previous === 'string' ? { recipient: 'Ada', deliveryInstructions: previous } : previous;
   const request = baseline.serialize(baseline.read(record, 'v2'), [
     { op: 'set', path: '/deliveryInstructions', value: next },
   ], 'v2');

@@ -4,17 +4,14 @@ import {
   baselineOrderAdapter, baselinePolicy, customOrderCaseId, customOrderContract, naiveDemoAdapter, naivePolicy, referencePolicy,
   repairedOrderAdapter, saveOrderInstruction, suites,
 } from '@oldtab/fixtures';
-import type { WorkbenchCommand, WorkbenchResponse } from './protocol.js';
+import type { WorkbenchReply, WorkbenchRequest, WorkbenchResponse } from './protocol.js';
 
 const adapters = { baseline: baselineOrderAdapter, naive: naiveDemoAdapter, repaired: repairedOrderAdapter };
 
-function send(response: WorkbenchResponse): void {
-  self.postMessage(response);
-}
-
 const policies = { baseline: baselinePolicy, naive: naivePolicy, repaired: referencePolicy };
 
-self.addEventListener('message', async ({ data }: MessageEvent<WorkbenchCommand>) => {
+self.addEventListener('message', async ({ data: { id, command: data } }: MessageEvent<WorkbenchRequest>) => {
+  const send = (response: WorkbenchResponse) => self.postMessage({ ...response, id } satisfies WorkbenchReply);
   try {
     if (data.action === 'matrix') {
       const adapter = adapters[data.policy];
@@ -27,22 +24,19 @@ self.addEventListener('message', async ({ data }: MessageEvent<WorkbenchCommand>
       return;
     }
 
-    const stored = data.action === 'replay' && data.policy === 'repaired'
-      ? data.instruction
-      : saveOrderInstruction(data.previous, data.instruction).deliveryInstructions;
-    if (typeof stored !== 'string') throw new Error('The Order did not store the instruction');
     if (data.action === 'save') {
-      send({ action: 'saved', instruction: stored });
+      const record = saveOrderInstruction(data.record, data.instruction);
+      send({ action: 'saved', record });
       return;
     }
 
-    const contract = customOrderContract(stored);
+    const contract = customOrderContract(data.record);
     const report = await replay(contract, adapters[data.policy], customOrderCaseId);
     const evidence = await reportEvidence(contract, report, {
       name: data.policy, policy: policies[data.policy], caseId: customOrderCaseId,
     });
     send({ action: 'result', run: {
-      ...evidence, policy: data.policy, instruction: stored,
+      ...evidence, policy: data.policy,
     } });
   } catch (error) {
     send({

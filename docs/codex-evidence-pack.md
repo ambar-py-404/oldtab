@@ -101,7 +101,22 @@ The `/oldtab/` build ships local Geist and IBM Plex Mono files and a `.nojekyll`
 
 ## 7. Review findings and resolutions
 
-Pending review. For each finding record severity, affected contract, review evidence, fixing commit and independent rerun. Include unresolved issues in the release decision.
+The release review of `4bf7dee` found four P1 blockers and six P2 engineering findings. The tests-only RED checkpoint is `217015a`. The remediation used gpt-6.2-sol and the installed ECC TDD workflow with medium reasoning requested. The effective effort setting and usage were unavailable to verify.
+
+| Finding | Review evidence and regression fix |
+|---|---|
+| 1 · P1 · Evidence integrity | A report with missing execution data could be bundled, and changes to caller-owned data could invalidate a previously hashed report. Bundle creation now snapshots all inputs and rechecks captured execution, every predicate and ranking. Parity recomputes the envelope before accepting the recorded pin. [Core evidence regression tests](../packages/core/test/evidence.test.mjs) |
+| 2 · P1 · Baseline consistency | A changed but valid baseline or divergent default export could misrepresent the starting behavior. Repair checks the pinned baseline digest and requires canonical agreement with the policy factory before proposing. [Repair regressions](../packages/cli/test/repair.test.mjs) |
+| 3 · P1 · Nested witnesses | A missing or replaced map collapsed multiple failed predicates into one. The oracle traverses terminal leaves, emits separate intended-write and preservation evidence, and keeps arrays atomic. [Core oracle regressions](../packages/core/test/core.test.mjs) |
+| 4 · P1 · Copied regression policy | The naive clear witness's copied test silently ran the reference for an unknown selector. The snippet exposes the offending policy and rejects unknown selectors. Both domains' exported tests fail with naive and pass with repair. [Vault regressions](../tests/e2e/specs/vault.spec.mjs) |
+| 5 · P2 · Unsaved draft isolation | Legacy save staged the unsaved v2 draft. It now operates on committed storage, and repair replays the original before-record. The parity test saves one Unicode instruction and leaves a different draft unsaved. [Lab regression](../tests/e2e/specs/lab.spec.mjs) |
+| 6 · P2 · Worker ordering | A late Studio result could replace a newer Matrix evidence selection. Requests have run IDs and user actions select the Vault scope. The regression sends the older Studio result last. [Worker ordering regression](../tests/e2e/specs/vault.spec.mjs) |
+| 7 · P2 · Native clone compatibility | Proxy inputs failed native cloning. The verifier passes detached JSON and checks input state after execution. The clone regression and existing caught-mutation controls run together. Snapshot comparison observes changes still present at the boundary. [Core adapter regressions](../packages/core/test/core.test.mjs) |
+| 8 · P2 · Repair limits | The proposer timeout targeted only the direct child and the size cap followed a whole-file read. Cleanup targets the process tree, and candidate reads stop at 64 KiB plus one byte to detect overflow. Tests cover descendant cleanup and both byte limits. [Repair limit regressions](../packages/cli/test/repair.test.mjs) |
+| 9 · P2 · JSON stdout | Adapter import and execution logs shared canonical stdout. JSON-mode adapters run with their output descriptors connected to stderr. The integration test exercises console logging, stream writes and a direct descriptor write. [CLI stdout regression](../packages/cli/test/cli.test.mjs) |
+| 10 · P2 · Release assertions | The Matrix suite now checks all six committed digest pins and match verdicts alongside real CLI bytes. Offline repair replay now reads and validates the full published baseline and scripted-control reports, baseline policy and run provenance. [Matrix pins](../tests/e2e/specs/matrix.spec.mjs) · [Offline capture](../packages/cli/test/released-repair.test.mjs) |
+
+On the pre-fix build, the RED run exposed seven Node failures and four desktop Chromium failures. The helper-process and oversized-file controls already passed on the Windows runner. On Windows with Node v24.21.0, the remediation passed `npm run verify` with exit 0, including typecheck, production build, 48 Node tests, and 22 Playwright Chromium tests (11 desktop and 11 mobile). The Node coverage gate exited 0 with 96.98% lines, 87.63% branches, and 97.14% functions. The current Matrix pins and the published repair artifacts replayed without changing the recorded evidence. The remediation is recorded in the commit that introduces this Section 7 update. README and release-link updates are tracked for the release step.
 
 ## 8. Reproduction commands and declared bounds
 

@@ -43,11 +43,11 @@ test('parity is tied to the contract and policy revision and reports mismatch ex
     policySha256: bundle.manifest.policySha256,
     reportSha256: bundle.manifest.canonicalReportSha256,
   };
-  assert.equal(core.compareEvidence(bundle, pin), 'match');
-  assert.equal(core.compareEvidence(bundle, { ...pin, reportSha256: '0'.repeat(64) }), 'mismatch');
-  assert.equal(core.compareEvidence(bundle, { ...pin, contractSha256: '1'.repeat(64) }), 'mismatch');
-  assert.equal(core.compareEvidence(bundle, { ...pin, policySha256: '2'.repeat(64) }), 'mismatch');
-  assert.equal(core.compareEvidence(bundle), 'unrecorded');
+  assert.equal(await core.compareEvidence(bundle, pin), 'match');
+  assert.equal(await core.compareEvidence(bundle, { ...pin, reportSha256: '0'.repeat(64) }), 'mismatch');
+  assert.equal(await core.compareEvidence(bundle, { ...pin, contractSha256: '1'.repeat(64) }), 'mismatch');
+  assert.equal(await core.compareEvidence(bundle, { ...pin, policySha256: '2'.repeat(64) }), 'mismatch');
+  assert.equal(await core.compareEvidence(bundle), 'unrecorded');
 });
 
 test('refuses incomplete audits, cross-contract witnesses and wrong replay scopes', async () => {

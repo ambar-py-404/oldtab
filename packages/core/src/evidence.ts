@@ -1,6 +1,7 @@
-import { canonicalize, sha256 } from './json.js';
+import { audit, replay } from './index.js';
+import { canonicalize, cloneJson, sha256 } from './json.js';
 import type { JsonObject } from './json.js';
-import type { AuditContract, AuditReport, Witness } from './types.js';
+import type { AuditContract, AuditReport, CaseExecution, Witness } from './types.js';
 
 export interface RecordedReport {
   readonly contractSha256: string;
@@ -15,29 +16,34 @@ interface BundleOptions {
   readonly supportingReports?: readonly AuditReport[];
 }
 
-async function checkReport(contract: AuditContract, contractSha256: string, report: AuditReport, caseId?: string) {
-  const cases = contract.cases.filter((testCase) => caseId === undefined || testCase.id === caseId);
-  const exclusions = caseId === undefined ? contract.exclusions : [];
-  const { counts } = report;
-  const failed = report.cases.filter(({ verdict }) => verdict === 'fail').length;
-  if (!cases.length || report.formatVersion !== 'oldtab-report/1' || report.domain !== contract.domain
-      || report.contractSha256 !== contractSha256 || report.verdict !== (failed ? 'fail' : 'pass')
-      || counts.errors !== 0 || report.cases.some(({ verdict }) => verdict !== 'pass' && verdict !== 'fail')
-      || counts.executed !== cases.length || counts.failed !== failed || counts.passed !== cases.length - failed
-      || counts.excluded !== exclusions.length || counts.enumerated !== cases.length + exclusions.length
-      || canonicalize(report.exclusions) !== canonicalize(exclusions)
-      || canonicalize(report.cases.map(({ caseId }) => caseId)) !== canonicalize(cases.map(({ id }) => id))) {
+async function checkReport(contract: AuditContract, report: AuditReport, caseId?: string) {
+  const executions = report.cases.map((result) => {
+    if (result.verdict === 'error' || !result.execution) throw new Error('Cannot bundle an incomplete report');
+    return result.execution;
+  });
+  let current: CaseExecution;
+  // Re-evaluate captured request and storage with the same independent oracle and ranking.
+  const captured = {
+    read() {
+      const execution = executions.shift();
+      if (!execution) throw new Error('Missing case execution');
+      current = execution;
+      return null;
+    },
+    serialize: () => current.request,
+    apply: () => ({ status: current.status, record: current.after }),
+  };
+  const verified = caseId === undefined ? await audit(contract, captured) : await replay(contract, captured, caseId);
+  if (verified.verdict === 'error' || executions.length
+      || canonicalize(verified.cases) !== canonicalize(report.cases)
+      || canonicalize(verified.counts) !== canonicalize(report.counts)) {
     throw new Error('Cannot bundle an incomplete report for this scope');
   }
+  if (canonicalize(verified) !== canonicalize(report)) throw new Error('Evidence witness or report does not match its execution');
+}
 
-  const caseIds = new Set(report.cases.filter(({ verdict }) => verdict === 'fail').map(({ caseId }) => caseId));
-  const witnessed = new Set<string>();
-  for (const witness of report.witnesses) {
-    if (!caseIds.has(witness.payload.caseId) || witness.payload.contractSha256 !== contractSha256
-        || await sha256(witness.payload) !== witness.sha256) throw new Error('Evidence witness does not match its report');
-    witnessed.add(witness.payload.caseId);
-  }
-  if (witnessed.size !== failed) throw new Error('Evidence report has a missing witness');
+function snapshot<T>(value: T): T {
+  return cloneJson(value) as T;
 }
 
 function compareText(a: string, b: string): number {
@@ -49,11 +55,15 @@ function compareWitness(a: Witness, b: Witness): number {
 }
 
 /** Build an envelope whose digest covers the manifest, excluding the digest itself. */
-export async function createEvidenceBundle(contract: AuditContract, report: AuditReport, options: BundleOptions) {
-  const { policy, caseId, proposals = [], supportingReports = [] } = options;
+export async function createEvidenceBundle(inputContract: AuditContract, inputReport: AuditReport, options: BundleOptions) {
+  const { caseId } = options;
+  const { contract, report, policy, proposals, supportingReports } = snapshot({
+    contract: inputContract, report: inputReport, policy: options.policy,
+    proposals: options.proposals ?? [], supportingReports: options.supportingReports ?? [],
+  });
+  await checkReport(contract, report, caseId);
+  for (const supporting of supportingReports) await checkReport(contract, supporting, caseId);
   const contractSha256 = await sha256(contract);
-  await checkReport(contract, contractSha256, report, caseId);
-  for (const supporting of supportingReports) await checkReport(contract, contractSha256, supporting, caseId);
   const reports = [report, ...supportingReports];
   const manifest = {
     formatVersion: 'oldtab-evidence/1',
@@ -70,10 +80,21 @@ export async function createEvidenceBundle(contract: AuditContract, report: Audi
 
 export type EvidenceBundle = Awaited<ReturnType<typeof createEvidenceBundle>>;
 
-export function compareEvidence(bundle?: EvidenceBundle, recorded?: RecordedReport) {
+export async function compareEvidence(bundle?: EvidenceBundle, recorded?: RecordedReport) {
   if (!bundle) return 'incomplete';
-  if (!recorded) return 'unrecorded';
-  const { contractSha256, policySha256, canonicalReportSha256 } = bundle.manifest;
-  return contractSha256 === recorded.contractSha256 && policySha256 === recorded.policySha256
-    && canonicalReportSha256 === recorded.reportSha256 ? 'match' : 'mismatch';
+  try {
+    const pinned = recorded && snapshot(recorded);
+    const original = snapshot(bundle);
+    const { scope, contractSha256, policySha256, canonicalReportSha256 } = original.manifest;
+    const verified = await createEvidenceBundle(original.contract, original.report, {
+      policy: original.policy, proposals: original.proposals, supportingReports: original.supportingReports,
+      ...('caseId' in scope ? { caseId: scope.caseId } : {}),
+    });
+    if (canonicalize(original) !== canonicalize(verified)) return 'mismatch';
+    if (!pinned) return 'unrecorded';
+    return contractSha256 === pinned.contractSha256 && policySha256 === pinned.policySha256
+      && canonicalReportSha256 === pinned.reportSha256 ? 'match' : 'mismatch';
+  } catch {
+    return 'mismatch';
+  }
 }

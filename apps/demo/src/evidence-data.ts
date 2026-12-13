@@ -1,13 +1,13 @@
 import { canonicalize, compareEvidence, createEvidenceBundle, sha256 } from '@oldtab/core';
 import type { AuditContract, AuditReport, EvidenceBundle, RecordedReport } from '@oldtab/core';
-import { referencePolicy } from '@oldtab/fixtures';
+import { baselinePolicy, referencePolicy } from '@oldtab/fixtures';
 import type { UpdatePolicy } from '@oldtab/fixtures';
 import pins from '../../../docs/evidence/slice-4/cli-digests.json' with { type: 'json' };
 import type { Policy, ReportEvidence } from './protocol.js';
 
 export const recorded = pins;
 
-function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy): string {
+function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy, offending: Policy): string {
   const source = bundle.supportingReports[0] ?? bundle.report;
   const id = source.smallest.overall?.payload.caseId ?? source.cases[0]!.caseId;
   const testCase = bundle.contract.cases.find((entry) => entry.id === id)!;
@@ -19,12 +19,15 @@ function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy): stri
     "import assert from 'node:assert/strict';",
     "import { test } from 'node:test';",
     "import { replay } from '@oldtab/core';",
-    "import { baselinePolicy, createDemoAdapter } from '@oldtab/fixtures';",
+    "import { createDemoAdapter } from '@oldtab/fixtures';",
     '',
     'const contract = JSON.parse(' + literal(sample) + ');',
-    'const policy = process.env.OLDTAB_TEST_POLICY === \'baseline\'',
-    '  ? baselinePolicy',
-    '  : JSON.parse(' + literal(repaired) + ');',
+    'const policies = { baseline: JSON.parse(' + literal(offending === 'baseline' ? bundle.policy : baselinePolicy)
+      + '), repaired: JSON.parse(' + literal(repaired) + ') };',
+    ...(offending === 'naive' ? ['policies.naive = JSON.parse(' + literal(bundle.policy) + ');'] : []),
+    'const selector = process.env.OLDTAB_TEST_POLICY ?? "repaired";',
+    'if (!Object.hasOwn(policies, selector)) throw new Error("Unknown OLDTAB_TEST_POLICY: " + selector);',
+    'const policy = policies[selector];',
     'const expected = JSON.parse(' + literal(result.execution.expectedRecord) + ');',
     '',
     'test(' + JSON.stringify(id + ' preserves the expected storage') + ', async () => {',
@@ -32,6 +35,7 @@ function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy): stri
     '  const result = report.cases[0];',
     '  assert.ok(result && result.verdict !== \'error\', \'Replay must complete\');',
     '  assert.deepEqual(result.execution.after, expected);',
+    '  assert.equal(result.verdict, "pass");',
     '});',
     '',
   ].join('\n');
@@ -58,14 +62,14 @@ export async function reportEvidence(contract: AuditContract, report: AuditRepor
     proposals: options.proposals ?? [],
     supportingReports: options.supportingReports ?? [],
   });
-  const parity = options.supportingMatch === false ? 'mismatch' : compareEvidence(bundle, options.pin);
+  const parity = options.supportingMatch === false ? 'mismatch' : await compareEvidence(bundle, options.pin);
   return {
     ...common,
     evidence: {
       bundle: canonicalize(bundle),
       bundleSha256: bundle.bundleSha256,
       fileSha256: await sha256(bundle),
-      snippet: regressionSnippet(bundle, options.name === 'repaired' ? options.policy : referencePolicy),
+      snippet: regressionSnippet(bundle, options.name === 'repaired' ? options.policy : referencePolicy, options.name),
       recorded: options.pin ? { ...options.pin, revision: pins.fixtureRevision } : null,
       parity,
       witnessCount: bundle.manifest.witnessSha256.length,

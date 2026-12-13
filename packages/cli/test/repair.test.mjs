@@ -104,3 +104,11 @@ test('repair times out a proposer and terminates its helper', () => {
     }
   });
 });
+
+test('repair decodes a valid candidate exactly at the 64 KiB bound', () => {
+  run('limit', (result, read) => {
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(read('bundle.json').state, 'exhausted');
+    assert.equal(read('attempt-1-report.json').counts.failed, 4);
+  });
+});

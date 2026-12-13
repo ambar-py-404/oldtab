@@ -59,7 +59,10 @@ function PolicyCard({ name, origin, result, children }: {
   </section>;
 }
 
-export function RepairStudio({ onVerification }: { onVerification(result?: ReportEvidence): void }) {
+export function RepairStudio({ onStart, onVerification }: {
+  onStart(): number;
+  onVerification(id: number, result: ReportEvidence): void;
+}) {
   const [result, setResult] = useState<StudioResponse>();
   const [pending, setPending] = useState(false);
   const worker = useRef<Worker | null>(null);
@@ -72,12 +75,12 @@ export function RepairStudio({ onVerification }: { onVerification(result?: Repor
     if (worker.current) return;
     setPending(true);
     setResult(undefined);
-    onVerification();
+    const id = onStart();
     const process = new Worker(new URL('./studio.worker.ts', import.meta.url), { type: 'module' });
     worker.current = process;
     const finish = (response: StudioResponse) => {
       setResult(response);
-      if (response.state === 'complete') onVerification(response.evidence);
+      if (response.state === 'complete') onVerification(id, response.evidence);
       setPending(false);
       process.terminate();
       worker.current = null;

@@ -85,7 +85,9 @@ test('JSON stdout stays canonical while adapter import and execution log diagnos
     const module = join(dir, 'logging.mjs');
     writeFileSync(module, [
       'import adapter from ' + JSON.stringify(fixed.href),
+      'import { writeSync } from "node:fs"',
       'console.log("import diagnostic")',
+      'writeSync(1, "direct diagnostic\\n")',
       'export default { ...adapter, read(...args) { process.stdout.write("read diagnostic\\n"); return adapter.read(...args); } }',
     ].join('\n'));
     const result = run(['audit', '--adapter', module, '--contract', fixture, '--format', 'json']);
@@ -93,5 +95,6 @@ test('JSON stdout stays canonical while adapter import and execution log diagnos
     assert.equal(JSON.parse(result.stdout).verdict, 'pass');
     assert.match(result.stderr, /import diagnostic/);
     assert.match(result.stderr, /read diagnostic/);
+    assert.match(result.stderr, /direct diagnostic/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

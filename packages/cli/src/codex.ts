@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { join } from 'node:path';
 
 export interface Proposer {
   command: string;
@@ -49,16 +50,66 @@ export async function propose(
     '--output-schema', schema, '--output-last-message', output, '-',
   ];
   return new Promise((resolve, reject) => {
-    const child = execFile(proposer.command, args, {
-      cwd: folder, timeout: Math.min(proposer.timeoutMs, 120000), maxBuffer: 2 * 1024 * 1024,
-      windowsHide: true, killSignal: 'SIGKILL',
-    }, (error, stdout, stderr) => {
-      if (!error) resolve(summarizeUsage(stdout));
-      else if (error.killed) reject(new Error('Codex proposal process timed out or exceeded its output limit'));
-      else if (error.code === 'ENOENT') reject(new Error('Codex executable was unavailable'));
-      else reject(new Error('Codex proposal process exited with code ' + error.code + ' (' + failureReason(stderr + stdout) + ')'));
+    const windows = process.platform === 'win32';
+    const child = spawn(proposer.command, args, { cwd: folder, detached: !windows, windowsHide: true });
+    const limit = 2 * 1024 * 1024;
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    let stopping = false;
+    let startupError: NodeJS.ErrnoException | undefined;
+
+    async function stop(reason: string) {
+      if (stopping) return;
+      stopping = true;
+      clearTimeout(timer);
+      try {
+        if (child.pid !== undefined) {
+          if (windows) {
+            await new Promise<void>((done, fail) => {
+              const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+              execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'],
+                { windowsHide: true, timeout: 5000 }, (error) => error ? fail(error) : done());
+            });
+          } else {
+            process.kill(-child.pid, 'SIGKILL');
+          }
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH' && child.exitCode === null) {
+          child.kill('SIGKILL');
+          reason += ' (process tree cleanup failed)';
+        }
+      } finally {
+        child.stdin.destroy();
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }
+      reject(new Error(reason));
+    }
+
+    const timer = setTimeout(() => void stop('Codex proposal process timed out'), Math.min(proposer.timeoutMs, 120000));
+    function capture(target: Buffer[]) {
+      let bytes = 0;
+      return (chunk: Buffer) => {
+        if (stopping) return;
+        bytes += chunk.length;
+        if (bytes > limit) void stop('Codex proposal process exceeded its output limit');
+        else target.push(chunk);
+      };
+    }
+    child.stdout.on('data', capture(stdout));
+    child.stderr.on('data', capture(stderr));
+    child.on('error', (error) => { startupError = error; });
+    child.on('close', (code, signal) => {
+      if (stopping) return;
+      clearTimeout(timer);
+      const output = Buffer.concat(stdout).toString('utf8');
+      if (code === 0 && !startupError) resolve(summarizeUsage(output));
+      else if (startupError?.code === 'ENOENT') reject(new Error('Codex executable was unavailable'));
+      else reject(new Error('Codex proposal process exited with code ' + (code ?? signal ?? startupError?.code)
+        + ' (' + failureReason(Buffer.concat(stderr).toString('utf8') + output) + ')'));
     });
-    child.stdin?.on('error', () => { /* execFile reports the process failure. */ });
-    child.stdin?.end(prompt, 'utf8');
+    child.stdin.on('error', () => { /* The child exit reports the process failure. */ });
+    child.stdin.end(prompt, 'utf8');
   });
 }

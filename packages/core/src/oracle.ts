@@ -126,13 +126,25 @@ export function checkInvariants(testCase: AuditCase, execution: CaseExecution, d
       expected: present(testCase.expectedStatus), actual: present(execution.status),
     });
   }
-  differences(present(execution.expectedRecord), present(execution.after), '', (expected, actual, pointer) => {
+  function recordFailure(expected: Observation, actual: Observation, pointer: string): void {
+    const expectedMap = expected.present && object(expected.value) ? expected.value : undefined;
+    const actualMap = actual.present && object(actual.value) ? actual.value : undefined;
+    const keys = Object.keys(expectedMap ?? actualMap ?? {}).sort();
+    if (keys.length) {
+      for (const key of keys) recordFailure(
+        expectedMap ? child(expectedMap, key) : absent,
+        actualMap ? child(actualMap, key) : absent,
+        pointer + '/' + escapePart(key),
+      );
+      if (expectedMap ? !actual.present : !expected.present) return;
+    }
     const intended = testCase.edit.some(({ path }) => covers(path, pointer) || covers(pointer, path));
     failures.push({
       invariantId: (intended ? 'intended-write:' : 'preserve:') + pointer,
       pointer, expected, actual,
       failureClass: classify(testCase, execution, defaults, intended, expected, actual, pointer),
     });
-  });
+  }
+  differences(present(execution.expectedRecord), present(execution.after), '', recordFailure);
   return failures;
 }

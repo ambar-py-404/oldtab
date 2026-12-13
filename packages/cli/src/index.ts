@@ -1,10 +1,11 @@
 #!/usr/bin/env node
+import { fork } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { audit, canonicalize, parseJson, replay, validateAdapter, validateContract } from '@oldtab/core';
-import type { AuditReport } from '@oldtab/core';
+import type { AuditContract, AuditReport } from '@oldtab/core';
 import { runRepair } from './repair.js';
 import type { Proposer } from './codex.js';
 
@@ -54,6 +55,37 @@ function textReport(report: AuditReport): string {
   return [header, summary, ...evidence].join('\n') + '\n';
 }
 
+async function auditModule(contract: AuditContract, moduleUrl: string, caseId?: string) {
+  const module: Record<string, unknown> = await import(moduleUrl);
+  const adapter = module.default;
+  validateAdapter(adapter);
+  return caseId === undefined ? audit(contract, adapter) : replay(contract, adapter, caseId);
+}
+
+interface AuditJob {
+  contract: AuditContract;
+  moduleUrl: string;
+  caseId?: string | undefined;
+}
+
+type AuditReply = { report: AuditReport } | { error: string };
+const workerFlag = '--oldtab-json-audit-worker';
+
+function isolatedAudit(job: AuditJob): Promise<AuditReport> {
+  return new Promise((resolveReport, reject) => {
+    // Both child output descriptors go to diagnostics, including native writes to fd 1.
+    const worker = fork(new URL(import.meta.url), [workerFlag], { stdio: ['ignore', 2, 2, 'ipc'] });
+    let reply: AuditReply | undefined;
+    worker.once('message', (data: AuditReply) => { reply = data; });
+    worker.once('error', reject);
+    worker.once('close', (code) => {
+      if (code === 0 && reply && 'report' in reply) resolveReport(reply.report);
+      else reject(new Error(reply && 'error' in reply ? reply.error : 'Adapter worker exited without a report (code ' + code + ')'));
+    });
+    worker.send(job);
+  });
+}
+
 export async function runCli(args: string[], proposer?: Proposer): Promise<number> {
   try {
     const options = argumentsFor(args);
@@ -61,13 +93,15 @@ export async function runCli(args: string[], proposer?: Proposer): Promise<numbe
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     const contract = validateContract(parseJson(text));
     const moduleUrl = pathToFileURL(resolve(options.adapter));
-    const module: Record<string, unknown> = await import(moduleUrl.href);
-    const candidate = module.default;
-    validateAdapter(candidate);
-    if (options.command === 'repair') return await runRepair(contract, candidate, module, options.out!, proposer);
-    const report = options.caseId === undefined
-      ? await audit(contract, candidate)
-      : await replay(contract, candidate, options.caseId);
+    if (options.command === 'repair') {
+      const module: Record<string, unknown> = await import(moduleUrl.href);
+      const candidate = module.default;
+      validateAdapter(candidate);
+      return await runRepair(contract, candidate, module, options.out!, proposer);
+    }
+    const report = options.format === 'json'
+      ? await isolatedAudit({ contract, moduleUrl: moduleUrl.href, caseId: options.caseId })
+      : await auditModule(contract, moduleUrl.href, options.caseId);
     process.stdout.write(options.format === 'json' ? canonicalize(report) : textReport(report));
     if (report.verdict === 'error') {
       for (const result of report.cases) {
@@ -84,5 +118,17 @@ export async function runCli(args: string[], proposer?: Proposer): Promise<numbe
 
 const executable = process.argv[1];
 if (executable && pathToFileURL(await realpath(executable)).href === import.meta.url) {
-  process.exitCode = await runCli(process.argv.slice(2));
+  if (process.send && process.argv[2] === workerFlag) {
+    process.once('message', async ({ contract, moduleUrl, caseId }: AuditJob) => {
+      let reply: AuditReply;
+      try {
+        reply = { report: await auditModule(contract, moduleUrl, caseId) };
+      } catch (error) {
+        reply = { error: error instanceof Error ? error.message : String(error) };
+      }
+      process.send!(reply, () => process.disconnect?.());
+    });
+  } else {
+    process.exitCode = await runCli(process.argv.slice(2));
+  }
 }
