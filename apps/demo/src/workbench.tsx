@@ -53,14 +53,16 @@ export function App() {
   const [matrixPolicy, setMatrixPolicy] = useState<Policy>('baseline');
   const [selectedClass, setSelectedClass] = useState<SelectedClass>('omission');
   const [matrixRuns, setMatrixRuns] = useState<Partial<Record<Policy, Partial<Record<Domain, MatrixRun>>>>>({});
-  const [matrixNotice, setMatrixNotice] = useState('');
+  const [matrixActivity, setMatrixActivity] = useState<Partial<Record<Policy, {
+    pending: boolean; notice: string; domains: readonly Domain[];
+  }>>>({});
   const [studioRun, setStudioRun] = useState<ReportEvidence>();
   const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio' | 'capture'>('capture');
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
   const nextRunId = useRef(0);
-  const activeRunId = useRef<number | null>(null);
+  const jobs = useRef(new Map<number, WorkbenchCommand>());
   const studioRunId = useRef<number | null>(null);
 
   useEffect(() => {
@@ -76,8 +78,22 @@ export function App() {
     const active = new Worker(new URL('./run.worker.ts', import.meta.url), { type: 'module' });
     worker.current = active;
     active.onmessage = ({ data }: MessageEvent<WorkbenchReply>) => {
-      if (data.id !== activeRunId.current) return;
-      activeRunId.current = null;
+      const command = jobs.current.get(data.id);
+      if (!command) return;
+      jobs.current.delete(data.id);
+      if (command.action === 'matrix') {
+        const { policy, domains } = command;
+        let notice = 'The Matrix worker could not complete.';
+        if (data.action === 'matrix-result') {
+          setMatrixRuns((prior) => ({
+            ...prior, [policy]: { ...prior[policy], ...Object.fromEntries(data.runs.map((result) => [result.domain, result])) },
+          }));
+          const scope = domains.length === 2 ? 'Both domains' : domainNames[domains[0]!];
+          notice = scope + ' finished · ' + policyNames[policy];
+        } else if (data.action === 'error') notice = data.message;
+        setMatrixActivity((prior) => ({ ...prior, [policy]: { pending: false, notice, domains } }));
+        return;
+      }
       setPending(false);
       if (data.action === 'saved') {
         setStored(data.record);
@@ -90,22 +106,15 @@ export function App() {
           setStored(result.execution.after);
           if (data.run.policy === 'baseline') setBaseline(data.run);
         }
-      } else if (data.action === 'matrix-result') {
-        const policy = data.runs[0]!.policy;
-        setMatrixRuns((prior) => ({
-          ...prior, [policy]: { ...prior[policy], ...Object.fromEntries(data.runs.map((result) => [result.domain, result])) },
-        }));
-        const scope = data.runs.length === 2 ? 'Both domains' : domainNames[data.runs[0]!.domain];
-        setMatrixNotice(scope + ' finished · ' + policyNames[policy]);
-      } else if (data.scope === 'matrix') setMatrixNotice(data.message);
-      else setNotice(data.message);
+      } else if (data.action === 'error') setNotice(data.message);
     };
     active.onerror = () => {
-      activeRunId.current = null;
+      jobs.current.clear();
       setPending(false);
       const message = 'The verifier could not run. Reload the workbench to try again.';
       setNotice(message);
-      setMatrixNotice(message);
+      setMatrixActivity((prior) => Object.fromEntries(Object.entries(prior).map(([policy, state]) =>
+        [policy, state.pending ? { ...state, pending: false, notice: message } : state])));
     };
     return () => {
       worker.current = null;
@@ -118,17 +127,31 @@ export function App() {
   }, [route]);
 
   function dispatch(command: WorkbenchCommand) {
-    if (!worker.current || activeRunId.current !== null) return;
+    if (!worker.current) return;
+    if (command.action === 'matrix' ? matrixActivity[command.policy]?.pending : pending) return;
     const id = ++nextRunId.current;
-    activeRunId.current = id;
-    if (command.action === 'matrix') setEvidenceScope('matrix');
-    if (command.action === 'replay') setEvidenceScope('lab');
-    setPending(true);
-    if (command.action === 'matrix') setMatrixNotice('');
-    else setNotice('');
+    jobs.current.set(id, command);
+    if (command.action === 'matrix') {
+      setEvidenceScope('matrix');
+      setMatrixActivity((prior) => ({
+        ...prior, [command.policy]: { pending: true, notice: '', domains: command.domains },
+      }));
+      setMatrixRuns((prior) => {
+        const updated = { ...prior[command.policy] };
+        for (const domain of command.domains) delete updated[domain];
+        return { ...prior, [command.policy]: updated };
+      });
+    } else {
+      setEvidenceScope('lab');
+      setPending(true);
+      setNotice('');
+      setRun(undefined);
+      if (command.action === 'save' || command.policy === 'baseline') setBaseline(undefined);
+    }
     worker.current.postMessage({ id, command } satisfies WorkbenchRequest);
   }
 
+  const activity = matrixActivity[matrixPolicy];
   const matrixRun = matrixRuns[matrixPolicy]?.[matrixDomain];
   const showStudio = route === 'repair' || (route === 'evidence' && (evidenceScope === 'studio' || evidenceScope === 'capture'));
   const showMatrix = route === 'matrix' || (route === 'evidence' && evidenceScope === 'matrix');
@@ -255,11 +278,11 @@ export function App() {
 
       {route === 'matrix' && <FailureMatrix
         domain={matrixDomain} policy={matrixPolicy} selected={selectedClass}
-        onDomain={(domain) => { setMatrixDomain(domain); setEvidenceScope('matrix'); setMatrixNotice(''); }}
-        onPolicy={(policy) => { setMatrixPolicy(policy); setEvidenceScope('matrix'); setMatrixNotice(''); }}
+        onDomain={(domain) => { setMatrixDomain(domain); setEvidenceScope('matrix'); }}
+        onPolicy={(policy) => { setMatrixPolicy(policy); setEvidenceScope('matrix'); }}
         onSelect={(selection) => { setSelectedClass(selection); setEvidenceScope('matrix'); }}
         onRun={(both) => dispatch({ action: 'matrix', domains: both ? ['order', 'billing'] : [matrixDomain], policy: matrixPolicy })}
-        pending={pending} notice={matrixNotice} run={matrixRun} runs={matrixRuns[matrixPolicy] ?? {}}
+        pending={activity?.pending ?? false} notice={activity?.domains.includes(matrixDomain) ? activity.notice : ''} run={matrixRun} runs={matrixRuns[matrixPolicy] ?? {}}
       />}
 
       <div hidden={route !== 'repair'}><RepairStudio

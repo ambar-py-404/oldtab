@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { canonicalize } from '@oldtab/core';
 
+import pins from '../../../docs/evidence/slice-4/cli-digests.json' with { type: 'json' };
+
 const note = '北口へ 🪴 — brief ring';
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -30,6 +32,7 @@ test('direct Vault route verifies the recorded CLI revision, delivers canonical 
   expect(canonicalize(artifact.report)).toBe(committed.toString());
   expect(artifact.manifest.canonicalReportSha256).toBe(sha(committed));
   expect(artifact.bundleSha256).toBe(sha(canonicalize(artifact.manifest)));
+  expect(artifact.bundleSha256).toBe(pins.studio.bundleSha256);
   expect(artifact.proposals.length).toBeGreaterThan(0);
   expect(artifact.manifest.witnessSha256.length).toBeGreaterThan(0);
   await expect(page.getByLabel('Bundle SHA-256')).toHaveText(artifact.bundleSha256);

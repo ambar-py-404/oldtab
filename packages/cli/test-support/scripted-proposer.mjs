@@ -19,10 +19,6 @@ if (mode === 'timeoutTree') {
   writeFileSync('helper.json', JSON.stringify({ pid: helper.pid }));
   await new Promise((done) => setTimeout(done, 12000));
 }
-if (mode === 'oversized') {
-  writeFileSync(output, ' '.repeat(65537));
-  process.exit(0);
-}
 if (mode === 'timeout') await new Promise((done) => setTimeout(done, 12000));
 if (mode === 'processError') process.exit(19);
 if (mode === 'recover' && input.attempt === 2) {
@@ -36,9 +32,22 @@ if (mode === 'duplicatePath') ops[1] = op('/missing', 'drop');
 if (mode === 'wrongValue') ops[1] = op('/objects', 'retain');
 if (mode === 'overBudget') ops.push(op('/objects', 'replace'));
 const proposal = { schemaVersion: 'oldtab-repair/1', baselineSha256: mode === 'stale' ? '0'.repeat(64) : input.baselineSha256, ops };
+if (mode === 'staleOnRetry' && input.attempt === 2) proposal.baselineSha256 = '0'.repeat(64);
+if (mode === 'extraField') proposal.comment = 'unexpected field';
+if (mode === 'extraOpField') ops[0].comment = 'unexpected field';
 const raw = JSON.stringify(proposal);
-if (mode === 'limit') {
-  writeFileSync(output, raw.padEnd(65536));
+const invalidBytes = {
+  empty: Buffer.alloc(0),
+  truncated: Buffer.from(raw.slice(0, -1)),
+  trailing: Buffer.from(raw + '{}'),
+  invalidUtf8: Buffer.concat([Buffer.from(raw), Buffer.from([0xc3])]),
+};
+if (Object.hasOwn(invalidBytes, mode)) {
+  writeFileSync(output, invalidBytes[mode]);
+  process.exit(0);
+}
+if (mode === 'limit' || mode === 'oversized') {
+  writeFileSync(output, raw.padEnd(mode === 'limit' ? 65536 : 65537));
   process.exit(0);
 }
 writeFileSync(output, mode === 'malformed' ? '{"ops":' : mode === 'duplicate' ? '{"ops":[],' + raw.slice(1) : raw);

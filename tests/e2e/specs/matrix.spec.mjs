@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import goldens from '../../../packages/fixtures/test/skew-goldens.json' with { type: 'json' };
 
+import pins from '../../../docs/evidence/slice-4/cli-digests.json' with { type: 'json' };
+
 const fixtureRoot = new URL('../../../packages/fixtures/', import.meta.url);
 const entry = fileURLToPath(new URL('../../../packages/cli/bin/oldtab.mjs', import.meta.url));
 const rowNames = ['Omitted field clobber', 'Nested partial wipe', 'Stale default reset', 'Deliberate clear'];
@@ -82,6 +84,7 @@ test('production browser bytes match the real CLI for both domains under all thr
       const digest = createHash('sha256').update(bytes).digest('hex');
       await expect(page.getByLabel('Browser digest')).toHaveText(digest);
       await expect(page.getByLabel('Committed CLI digest')).toHaveText(digest);
+      await expect(page.getByLabel('Bundle SHA-256')).toHaveText(pins.matrix[domain][policy].bundleSha256);
       await expect(page.getByRole('status').filter({ hasText: 'CLI and browser match' })).toBeVisible();
       await page.getByRole('link', { name: 'Failure Matrix' }).click();
       await expect(page.getByRole('combobox', { name: 'Policy' })).toHaveValue(policy);

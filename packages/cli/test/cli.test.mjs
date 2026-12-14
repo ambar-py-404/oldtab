@@ -98,3 +98,37 @@ test('JSON stdout stays canonical while adapter import and execution log diagnos
     assert.match(result.stderr, /direct diagnostic/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('noisy replay emits the exact report and completes independently of adapter background work', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'old tab noisy replay '));
+  try {
+    const module = join(dir, 'background.mjs');
+    writeFileSync(module, [
+      'import adapter from ' + JSON.stringify(base.href),
+      'import { writeSync } from "node:fs"',
+      'function burst(stage) {',
+      '  for (let i = 0; i < 8; i++) {',
+      '    console.log("n".repeat(4096), stage, i)',
+      '    writeSync(1, stage + "-fd-" + i + "\\n")',
+      '  }',
+      '}',
+      'burst("imported")',
+      'process.send?.({ event: "adapter-ready" })',
+      'setTimeout(() => console.error("background timer completed"), 3000)',
+      'export default { ...adapter, apply(...args) { burst("executed"); return adapter.apply(...args); } }',
+    ].join('\n'));
+    const args = ['replay', '--case', 'Order-omit', '--contract', fixture, '--format', 'json', '--adapter'];
+    const expected = run([...args, fileURLToPath(base)]);
+    assert.equal(expected.status, 1, expected.stderr);
+    const result = run([...args, module]);
+    assert.equal(result.status, 1, result.stderr.slice(-1024));
+    assert.equal(result.stdout, expected.stdout);
+    for (const stage of ['imported', 'executed']) {
+      for (let i = 0; i < 8; i++) {
+        assert.ok(result.stderr.includes(stage + ' ' + i + '\n'));
+        assert.ok(result.stderr.includes(stage + '-fd-' + i + '\n'));
+      }
+    }
+    assert.doesNotMatch(result.stderr, /background timer completed/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

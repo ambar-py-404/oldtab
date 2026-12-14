@@ -164,3 +164,68 @@ test('read-only adapters can use the native structured clone API', async () => {
   assert.equal(report.verdict, 'fail');
   assert.equal(report.counts.errors, 0);
 });
+
+test('distinguishes partial, nested-parent and top-level wipes through four object levels', async () => {
+  const items = [{ name: 'Ada', values: [1, { tag: 'x' }] }, null, 'end'];
+  const leaf = { street: 'Elm', note: 'Keep', items, empty: {} };
+  const seed = { order: { shipment: { address: { detail: { ...leaf, street: 'Oak' } } } } };
+  const streetPath = '/order/shipment/address/detail/street';
+  const prefix = '/order/shipment/address/detail/';
+  const testCase = scenario({ seed, edit: [{ op: 'set', path: streetPath, value: 'Elm' }] });
+  const wrap = (detail) => ({ order: { shipment: { address: { detail } } } });
+  const sent = wrap({ street: 'Elm' });
+
+  for (const [body, after, protectedClass, lost] of [
+    [sent, wrap({ ...leaf, note: 'Keep', items: [] }), null, ['items']],
+    [sent, { order: { shipment: {} } }, 'nested-wipe', ['empty', 'items', 'note', 'street']],
+    [{}, {}, 'omission', ['empty', 'items', 'note', 'street']],
+  ]) {
+    const report = await core.replay(contract([testCase]), adapter(
+      () => ({ status: 200, record: after }), () => request(body),
+    ), testCase.id);
+    const failures = report.witnesses.map(({ payload }) => payload);
+    assert.deepEqual(failures.map(({ pointer }) => pointer).sort(), lost.map((key) => prefix + key));
+    for (const failure of failures) {
+      const key = failure.pointer.slice(prefix.length);
+      assert.equal(failure.invariantId, (key === 'street' ? 'intended-write:' : 'preserve:') + failure.pointer);
+      assert.equal(failure.failureClass, key === 'street' || !protectedClass ? 'unclassified' : protectedClass);
+      assert.deepEqual(failure.expected, { present: true, value: leaf[key] });
+      assert.deepEqual(failure.actual, protectedClass ? { present: false } : { present: true, value: [] });
+    }
+  }
+});
+
+test('reads, edits and reports reserved names and escaped pointer tokens as ordinary own keys', async () => {
+  const pairs = [
+    ['__proto__', '/__proto__'], ['constructor', '/constructor'], ['prototype', '/prototype'],
+    ['', '/'], ['/', '/~1'], ['~', '/~0'], ['~0', '/~00'], ['~1', '/~01'],
+  ];
+  const seed = Object.fromEntries(pairs.map(([key]) => [key, { nested: 'old' }]));
+  const edits = pairs.map(([, path], index) => ({ op: 'set', path: path + '/nested', value: index }));
+  const expected = Object.fromEntries(pairs.map(([key], index) => [key, { nested: index }]));
+  const testCase = scenario({ seed, edit: edits });
+  const preserving = adapter(({ request: sent }) => ({ status: 200, record: sent.body }), () => request(expected));
+  const good = await core.replay(contract([testCase]), preserving, testCase.id);
+  assert.equal(good.verdict, 'pass');
+  assert.deepEqual(good.cases[0].execution.expectedRecord, expected);
+  const unchanged = await core.replay(contract([testCase]), adapter(({ record }) => ({ status: 200, record })), testCase.id);
+  assert.deepEqual(unchanged.witnesses.map(({ payload }) => payload.pointer).sort(), edits.map(({ path }) => path).sort());
+  for (const { payload } of unchanged.witnesses) {
+    assert.equal(payload.invariantId, 'intended-write:' + payload.pointer);
+    assert.deepEqual(payload.actual, { present: true, value: 'old' });
+  }
+});
+
+test('canonical UTF-8 preserves Unicode sequences and normalizes signed zero in nested containers', async () => {
+  const flag = '👩‍💻';
+  const hindi = 'कि';
+  const rtl = 'עברית';
+  const music = '𝄞';
+  const input = { [flag]: [music], [music]: [rtl], [hindi]: [flag], [rtl]: [{ z: -0, a: [0, -0] }] };
+  const expected = '{"עברית":[{"a":[0,0],"z":0}],"कि":["👩‍💻"],"𝄞":["עברית"],"👩‍💻":["𝄞"]}';
+  assert.equal(core.canonicalize(input), expected);
+  assert.deepEqual(core.canonicalBytes(input), new TextEncoder().encode(expected));
+  assert.equal(await core.sha256(input), createHash('sha256').update(expected, 'utf8').digest('hex'));
+  assert.equal(await core.sha256(input), await core.sha256(JSON.parse(expected)));
+  assert.notEqual(await core.sha256(hindi), await core.sha256('िक'));
+});

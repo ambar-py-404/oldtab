@@ -88,3 +88,60 @@ test('snapshots before hashing and checks the report bytes before declaring pari
   changed.report.cases.pop();
   assert.equal(await core.compareEvidence(changed, pin), 'mismatch');
 });
+
+test('compares canonical content independently of JSON member order and checks all evidence bytes', async () => {
+  const input = structuredClone(contract);
+  const report = await core.audit(input, adapter);
+  const policy = { missing: 'drop' };
+  const proposals = [{ mode: 'drop' }];
+  const supporting = structuredClone(report);
+  const bundle = await core.createEvidenceBundle(input, report, { policy, proposals, supportingReports: [supporting] });
+  const pin = {
+    contractSha256: bundle.manifest.contractSha256,
+    policySha256: bundle.manifest.policySha256,
+    reportSha256: bundle.manifest.canonicalReportSha256,
+  };
+  function reverseKeys(value) {
+    if (Array.isArray(value)) return value.map(reverseKeys);
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.keys(value).reverse().map((key) => [key, reverseKeys(value[key])]));
+  }
+  assert.equal(await core.compareEvidence(reverseKeys(bundle), pin), 'match');
+  const changes = [
+    (copy) => { copy.report.cases[0].execution.after.name = 'Ben'; },
+    (copy) => { copy.report.witnesses.pop(); },
+    (copy) => { copy.supportingReports[0].witnesses.pop(); },
+    (copy) => { copy.bundleSha256 = '0'.repeat(64); },
+    (copy) => { copy.manifest.canonicalReportSha256 = '0'.repeat(64); },
+    (copy) => { copy.proposals[0].mode = 'Drop'; },
+  ];
+  for (const change of changes) {
+    const copy = structuredClone(bundle);
+    change(copy);
+    assert.equal(await core.compareEvidence(copy, pin), 'mismatch');
+  }
+  const oldBytes = core.canonicalBytes(bundle);
+  input.cases[0].seed.name = 'Eve';
+  policy.missing = 'retain';
+  report.cases.pop();
+  proposals[0].mode = 'retain';
+  supporting.witnesses.pop();
+  assert.deepEqual(core.canonicalBytes(bundle), oldBytes);
+  assert.equal(await core.compareEvidence(bundle, pin), 'match');
+});
+
+test('an independent bundle pin distinguishes proposal histories with identical report parity', async () => {
+  const report = await core.audit(contract, adapter);
+  const options = { policy: { missing: 'drop' }, proposals: [{ value: 'retain' }] };
+  const original = await core.createEvidenceBundle(contract, report, options);
+  const changed = await core.createEvidenceBundle(contract, report, { ...options, proposals: [{ value: 'drop' }] });
+  const reportPin = {
+    contractSha256: original.manifest.contractSha256,
+    policySha256: original.manifest.policySha256,
+    reportSha256: original.manifest.canonicalReportSha256,
+  };
+  const bundlePin = { ...reportPin, bundleSha256: hash(core.canonicalize(original.manifest)) };
+  assert.equal(await core.compareEvidence(original, bundlePin), 'match');
+  assert.equal(await core.compareEvidence(changed, reportPin), 'match');
+  assert.equal(await core.compareEvidence(changed, bundlePin), 'mismatch');
+});

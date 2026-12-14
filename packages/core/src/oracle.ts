@@ -108,9 +108,9 @@ function classify(
       && (expected.value === '' || expected.value === null) && requestValue.present
       && same(requestValue.value, expected.value)) return 'deliberate-clear';
   if (!intended && expected.present) {
-    if (parts.length === 1 && !requestValue.present && !actual.present) return 'omission';
-    if (parts.length > 1 && !requestValue.present && child(execution.request.body, top).present
-        && !actual.present) return 'nested-wipe';
+    if (!requestValue.present && !actual.present) {
+      return child(execution.request.body, top).present ? 'nested-wipe' : 'omission';
+    }
     const declared = child(defaults, top);
     if (parts.length === 1 && declared.present && requestValue.present && actual.present
         && same(declared.value, requestValue.value) && same(declared.value, actual.value)) return 'stale-default';

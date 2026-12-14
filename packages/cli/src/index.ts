@@ -76,7 +76,10 @@ function isolatedAudit(job: AuditJob): Promise<AuditReport> {
     // Both child output descriptors go to diagnostics, including native writes to fd 1.
     const worker = fork(new URL(import.meta.url), [workerFlag], { stdio: ['ignore', 2, 2, 'ipc'] });
     let reply: AuditReply | undefined;
-    worker.once('message', (data: AuditReply) => { reply = data; });
+    worker.on('message', (message) => {
+      if (message && typeof message === 'object' && 'type' in message
+          && message.type === workerFlag && 'reply' in message) reply = message.reply as AuditReply;
+    });
     worker.once('error', reject);
     worker.once('close', (code) => {
       if (code === 0 && reply && 'report' in reply) resolveReport(reply.report);
@@ -126,7 +129,10 @@ if (executable && pathToFileURL(await realpath(executable)).href === import.meta
       } catch (error) {
         reply = { error: error instanceof Error ? error.message : String(error) };
       }
-      process.send!(reply, () => process.disconnect?.());
+      // Finish adapter diagnostics before ending this single-job worker with its IPC reply.
+      await Promise.all([process.stdout, process.stderr].map((stream) =>
+        new Promise<void>((done) => stream.write('', () => done()))));
+      process.send!({ type: workerFlag, reply }, (error: Error | null) => process.exit(error ? 2 : 0));
     });
   } else {
     process.exitCode = await runCli(process.argv.slice(2));

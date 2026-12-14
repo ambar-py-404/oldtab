@@ -63,6 +63,8 @@ for (const [mode, diagnostic] of Object.entries({
   malformed: /JSON/i, duplicate: /Duplicate/i, stale: /baseline digest/i, bounds: /path|value/i,
   duplicatePath: /unique|duplicate/i, wrongValue: /path|value/i, overBudget: /one to four/i,
   timeout: /timed out/i, processError: /exited/i, oversized: /proposal size limit/i,
+  empty: /JSON/i, truncated: /JSON/i, trailing: /JSON/i, invalidUtf8: /utf-8/i,
+  extraField: /schema/i, extraOpField: /operation/i,
 })) {
   test('repair treats ' + mode + ' as an incomplete tooling failure', () => {
     run(mode, (result, read, output) => {
@@ -77,6 +79,23 @@ for (const [mode, diagnostic] of Object.entries({
     });
   });
 }
+
+test('a stale retry preserves the rejected report and stops with an incomplete bundle', () => {
+  run('staleOnRetry', (result, read, output) => {
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /baseline digest/i);
+    const bundle = read('bundle.json');
+    assert.equal(bundle.state, 'incomplete');
+    assert.deepEqual(bundle.attempts.map(({ outcome }) => outcome), ['rejected', 'tooling-error']);
+    const first = bundle.attempts[0];
+    assert.deepEqual(bundle.manifest.proposalSha256, [first.proposalSha256]);
+    assert.equal(bundle.manifest.canonicalReportSha256, first.reportSha256);
+    assert.equal(read('attempt-2-input.json').counterexample.sha256, first.witnessSha256);
+    for (const name of ['attempt-2-proposal.json', 'attempt-2-report.json', 'attempt-3-input.json', 'accepted-patch.json']) {
+      assert.equal(existsSync(join(output, name)), false);
+    }
+  });
+});
 
 const baselineUrl = new URL('../../fixtures/dist/baseline.js', import.meta.url).href;
 for (const [label, exports, pattern] of [

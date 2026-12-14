@@ -7,6 +7,7 @@ export interface RecordedReport {
   readonly contractSha256: string;
   readonly policySha256: string;
   readonly reportSha256: string;
+  readonly bundleSha256?: string;
 }
 
 interface BundleOptions {
@@ -92,6 +93,7 @@ export async function compareEvidence(bundle?: EvidenceBundle, recorded?: Record
     });
     if (canonicalize(original) !== canonicalize(verified)) return 'mismatch';
     if (!pinned) return 'unrecorded';
+    if (pinned.bundleSha256 !== undefined && verified.bundleSha256 !== pinned.bundleSha256) return 'mismatch';
     return contractSha256 === pinned.contractSha256 && policySha256 === pinned.policySha256
       && canonicalReportSha256 === pinned.reportSha256 ? 'match' : 'mismatch';
   } catch {
