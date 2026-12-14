@@ -2,9 +2,10 @@
 
 **A save can return 200 OK and still erase your delivery instructions.** In the first 15 seconds, type and save a note in Today’s Tab, then save from Yesterday’s Tab. Inspect the vanished note and replay the same request with the repair.
 
-## Live Demo
+## Live Demo & Walkthrough
 
-The public GitHub Pages URL is pending the first deployment. The Pages workflow publishes the production app under `/oldtab/` when GitHub Actions is selected as the repository’s Pages source.
+- **Live Interactive Workbench (Zero API Keys, 100% Offline in Browser):** https://ambar-py-404.github.io/oldtab/
+- **67-Second Demo Walkthrough Video (`v1.0.0` Release):** https://github.com/ambar-py-404/oldtab/releases/tag/v1.0.0
 
 | View | What to try |
 |---|---|
