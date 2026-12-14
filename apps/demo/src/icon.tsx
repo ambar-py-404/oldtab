@@ -3,6 +3,7 @@ const paths = {
   matrix: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   repair: 'M6 3a3 3 0 1 0 .01 0M6 9v6m0 0a3 3 0 1 0 .01 0M18 3a3 3 0 1 0 .01 0M18 9c0 6-12 1-12 6',
   evidence: 'M4 8v13h16V8M3 3h18v5H3zM9 12h6',
+  sandbox: 'M9 5H6v14h3m6-14h3v14h-3M11 15l2-6',
   storage: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
   tab: 'M3 5h18v14H3zM3 9h18M7 5v4',
   save: 'M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6',

@@ -1,3 +1,4 @@
+import { Flap } from './motion.js';
 import { useRef } from 'react';
 import { Icon } from './icon.js';
 import type { AuditReport, Observation, Witness } from '@oldtab/core';
@@ -124,7 +125,7 @@ export function FailureMatrix({ domain, policy, selected, onDomain, onPolicy, on
 
       <div className="matrix-summary">
         <p role="status" aria-atomic="true">{pending ? 'Running the verifier…' : notice}</p>
-        {report && <p>{domain === 'order' ? 'Order' : 'Billing'} · {report.counts.executed} executed <span>·</span> {report.counts.failed} failed <span>·</span> {report.counts.excluded} excluded</p>}
+        {report && <p>{domain === 'order' ? 'Order' : 'Billing'} · <Flap value={report.counts.executed} /> executed <span>·</span> <Flap value={report.counts.failed} /> failed <span>·</span> <Flap value={report.counts.excluded} /> excluded</p>}
       </div>
 
       <table aria-label="Failure classes">

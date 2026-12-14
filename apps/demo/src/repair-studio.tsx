@@ -1,3 +1,4 @@
+import { Flap } from './motion.js';
 import { Icon } from './icon.js';
 import { baselinePolicy, naivePolicy, referencePolicy } from '@oldtab/fixtures';
 import type { RepairProposal } from '@oldtab/fixtures';
@@ -52,8 +53,8 @@ function PolicyCard({ name, origin, result, preview, children }: {
       <span className={'matrix-verdict ' + result.report.verdict}>
         <Icon name={accepted ? 'check' : 'warning'} />{accepted ? 'Accepted' : 'Rejected'}
       </span>
-      <p>{counts.passed} passed · {counts.failed} failed</p>
-      <p>{counts.executed} executed · {counts.excluded} excluded</p>
+      <p><Flap value={counts.passed} /> passed · <Flap value={counts.failed} /> failed</p>
+      <p><Flap value={counts.executed} /> executed · <Flap value={counts.excluded} /> excluded</p>
     </div> : <p className="studio-pending">Awaiting verification</p>}
     <dl className="studio-fields">
       {Object.entries(fields).map(([field, label]) => {

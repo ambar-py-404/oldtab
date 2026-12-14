@@ -18,7 +18,7 @@ self.addEventListener('message', async ({ data: { id, command: data } }: Message
       const runs = await Promise.all(data.domains.map(async (domain) => ({
         domain, ...await reportEvidence(suites[domain], await audit(suites[domain], adapter), {
           name: data.policy, policy: policies[data.policy], pin: recorded.matrix[domain][data.policy],
-        }),
+        }), policy: data.policy,
       })));
       send({ action: 'matrix-result', runs });
       return;

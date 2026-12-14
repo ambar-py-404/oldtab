@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ReportEvidence } from './protocol.js';
 import type { StudioResponse } from './studio-protocol.js';
 
-function useDownload(text: string): string | undefined {
+export function useDownload(text: string): string | undefined {
   const [download, setDownload] = useState<string>();
   useEffect(() => {
     const href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

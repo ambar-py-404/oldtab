@@ -21,13 +21,13 @@ export interface VaultEvidence {
   snippet: string;
   recorded: (RecordedReport & { revision: string }) | null;
   parity: Awaited<ReturnType<typeof compareEvidence>>;
-  scope: 'Frozen suite' | 'Custom one-case replay';
+  scope: 'Frozen suite' | 'Custom one-case replay' | 'Custom sandbox';
   witnessCount: number;
   proposalCount: number;
 }
 
 export interface ReportEvidence {
-  policy: Policy;
+  policy: Policy | 'custom';
   report: AuditReport;
   canonical: string;
   digest: string;
@@ -39,6 +39,7 @@ export interface LabRun extends ReportEvidence {
 }
 
 export interface MatrixRun extends ReportEvidence {
+  policy: Policy;
   domain: Domain;
 }
 

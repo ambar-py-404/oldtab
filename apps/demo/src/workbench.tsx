@@ -2,6 +2,8 @@ import { Icon } from './icon.js';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CaseExecution, JsonObject } from '@oldtab/core';
+import { Sandbox } from './sandbox.js';
+import { Strike } from './motion.js';
 import { Code } from './code.js';
 import { EvidenceVault } from './evidence-vault.js';
 import { FailureMatrix } from './failure-matrix.js';
@@ -14,12 +16,14 @@ const views = [
   { route: 'lab', title: 'Live Skew Lab' },
   { route: 'matrix', title: 'Failure Matrix' },
   { route: 'repair', title: 'CEGIS Repair Studio' },
+  { route: 'sandbox', title: 'Custom Sandbox' },
   { route: 'evidence', title: 'Evidence Vault' },
 ] as const;
 type Route = (typeof views)[number]['route'];
 
 function activeRoute(): Route {
-  const route = location.hash.slice(2);
+  const hash = location.hash.slice(2);
+  const route = hash === 'studio' ? 'repair' : hash === 'vault' ? 'evidence' : hash;
   return views.find((view) => view.route === route)?.route ?? 'lab';
 }
 
@@ -56,8 +60,9 @@ export function App() {
   const [matrixActivity, setMatrixActivity] = useState<Partial<Record<Policy, {
     pending: boolean; notice: string; domains: readonly Domain[];
   }>>>({});
+  const [sandboxRun, setSandboxRun] = useState<ReportEvidence>();
   const [studioRun, setStudioRun] = useState<ReportEvidence>();
-  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio' | 'capture'>('capture');
+  const [evidenceScope, setEvidenceScope] = useState<'lab' | 'matrix' | 'studio' | 'capture' | 'sandbox'>('capture');
   const [inspect, setInspect] = useState(false);
   const worker = useRef<Worker>(null);
   const main = useRef<HTMLElement>(null);
@@ -184,7 +189,8 @@ export function App() {
 
     <main id="workbench" data-view={route} tabIndex={-1} ref={main}>
       <div className="context"><span className="indicator" />
-        {showStudio ? <>
+        {route === 'sandbox' || (route === 'evidence' && evidenceScope === 'sandbox')
+          ? 'Custom schema / Browser verification' : showStudio ? <>
           Order and Billing Profile <span className="divider">/</span> Frozen suite
           {studioRun && <><span className="divider">/</span> {studioRun.evidence?.parity === 'match' ? 'Verified repair' : 'Browser replay'} · {studioRun.report.verdict}</>}
         </> : showMatrix ? <>
@@ -241,12 +247,12 @@ export function App() {
               </div>
               <div className="storage-change">
                 <div><small>Before</small>
-                  {failed ? <del>{instructionText(result.before.deliveryInstructions)}</del>
+                  {failed ? <Strike>{instructionText(result.before.deliveryInstructions)}</Strike>
                     : <span>{instructionText(result.before.deliveryInstructions)}</span>}
                 </div>
                 <Icon name="arrow" />
                 <div><small>After</small>
-                  <span>{instructionText(result.after.deliveryInstructions)}</span>
+                  <span className={repaired ? 'proof-replace' : undefined}>{instructionText(result.after.deliveryInstructions)}</span>
                 </div>
               </div>
             </div>
@@ -297,7 +303,11 @@ export function App() {
           if (id === studioRunId.current) setStudioRun(result);
         }}
       /></div>
-      {route === 'evidence' && <EvidenceVault loadCapture={evidenceScope === 'capture'} run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : run} />}
+      <div hidden={route !== 'sandbox'}><Sandbox onInspect={(selected) => {
+        setSandboxRun(selected);
+        setEvidenceScope('sandbox');
+      }} /></div>
+      {route === 'evidence' && <EvidenceVault loadCapture={evidenceScope === 'capture'} run={evidenceScope === 'studio' ? studioRun : evidenceScope === 'matrix' ? matrixRun : evidenceScope === 'sandbox' ? sandboxRun : run} />}
     </main>
     <footer><span>Old Tab</span><span>Verification runs in your browser</span></footer>
   </>;

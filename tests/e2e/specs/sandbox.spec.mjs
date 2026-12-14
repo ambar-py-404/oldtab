@@ -1,0 +1,85 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { canonicalize } from '@oldtab/core';
+import { test, expect } from '../production-fixture.mjs';
+
+test('custom schema runs offline across overwrite, naive and deep-merge modes', async ({ page, context }, info) => {
+  const width = info.project.name === 'chromium-mobile' ? 360 : 1280;
+  await page.setViewportSize({ width, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./#/sandbox');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Custom Sandbox' })).toBeVisible();
+  const record = page.getByLabel('Stored v2 Record');
+  const payload = page.getByLabel('Legacy v1 Old-Tab Update Payload');
+  const audit = page.getByRole('button', { name: 'Run Custom Audit' });
+  const result = page.getByRole('region', { name: 'Custom audit result' });
+  await page.getByRole('button', { name: 'SaaS Account' }).click();
+  await expect(record).toHaveValue(/Studio North/);
+  await page.getByRole('button', { name: 'Fintech Payout' }).click();
+  await expect(payload).toHaveValue(/DEMO0000043/);
+  await page.getByRole('button', { name: 'Custom Blank' }).click();
+  await record.fill('{"broken":');
+  await expect(record).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('alert')).toContainText('JSON');
+  await expect(audit).toBeDisabled();
+
+  const seed = { account: { display: 'नीलकमल 🪷', settings: { zone: 'IST', note: 'उत्तर द्वार 👩🏽‍💻' } },
+    members: [{ role: 'owner' }], cadence: 'daily' };
+  await record.fill(JSON.stringify(seed));
+  await payload.fill(JSON.stringify({ account: { settings: { zone: 'UTC' } }, cadence: 'weekly' }));
+  await page.getByLabel('Synthesized v1 defaults').fill('{"cadence":"weekly"}');
+  await page.getByLabel('Optional v2 Deliberate Clear field path').fill('/account/settings/note');
+  const mode = page.getByLabel('Backend Update Behavior');
+  await expect(mode).toHaveValue('overwrite');
+  await audit.click();
+  await expect(result.getByText('FAIL', { exact: true })).toBeVisible();
+  await expect(result.getByText('200 OK', { exact: true })).toHaveCount(2);
+  await expect(result.getByText('/account/settings/note', { exact: true })).toBeVisible();
+  await expect(result.getByText('nested-wipe').first()).toBeVisible();
+  await expect(result.getByLabel('Before storage').first()).toContainText('उत्तर द्वार 👩🏽‍💻');
+  const digest = page.getByLabel('Custom report SHA-256');
+  await expect(digest).toHaveText(/^[a-f0-9]{64}$/);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download JSON', exact: true }).click();
+  const bytes = readFileSync(await (await downloaded).path());
+  const report = JSON.parse(bytes);
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  expect(bytes.toString()).toBe(canonicalize(report));
+  await expect(digest).toHaveText(sha);
+  expect(report.witnesses.some(({ payload }) => payload.pointer === '/account/settings/note'
+    && payload.caseId === 'custom-legacy-update' && payload.status === 200 && payload.actual.present === false)).toBe(true);
+  expect(report.smallest.byClass['stale-default'].payload.pointer).toBe('/cadence');
+  await page.getByRole('button', { name: 'Copy Digest' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(sha);
+
+  await mode.selectOption('naive');
+  await audit.click();
+  await expect(result.getByText('FAIL', { exact: true })).toBeVisible();
+  await expect(result.getByText('deliberate-clear', { exact: true })).toBeVisible();
+  await expect(result.getByText('1 violations')).toBeVisible();
+  await page.getByLabel('Clear value', { exact: true }).selectOption('null');
+  await audit.click();
+  await expect(result.getByText('deliberate-clear', { exact: true })).toBeVisible();
+  await expect(result.getByText('null', { exact: true })).toBeVisible();
+
+  await mode.selectOption('deep');
+  await audit.click();
+  await expect(result.getByText('PASS', { exact: true })).toBeVisible();
+  await expect(result.getByText('0 violations')).toBeVisible();
+  await expect(result.getByLabel('After storage').first()).toContainText('उत्तर द्वार 👩🏽‍💻');
+  await expect(result.getByLabel('After storage').last()).toContainText('"note": null');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.getByText('Node verification snippet', { exact: true }).click();
+  const source = await page.getByLabel('Custom Node verification snippet').textContent();
+  const node = spawnSync(process.execPath, ['--input-type=module'], { input: source, encoding: 'utf8' });
+  expect(node.status, node.stderr + node.stdout).toBe(0);
+  const finalDigest = await digest.textContent();
+  await page.getByRole('link', { name: 'Inspect in Evidence Vault' }).click();
+  await expect(page).toHaveURL(/#\/vault$/);
+  await expect(page.getByRole('heading', { name: 'Evidence Vault' })).toBeVisible();
+  await expect(page.getByLabel('Browser digest')).toHaveText(finalDigest);
+  await expect(page.getByText('No committed CLI digest for this run')).toBeVisible();
+});

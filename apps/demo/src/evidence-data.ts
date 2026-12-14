@@ -1,5 +1,5 @@
 import { canonicalize, compareEvidence, createEvidenceBundle, sha256 } from '@oldtab/core';
-import type { AuditContract, AuditReport, EvidenceBundle, RecordedReport } from '@oldtab/core';
+import type { AuditContract, AuditReport, EvidenceBundle, JsonObject, RecordedReport } from '@oldtab/core';
 import { baselinePolicy, referencePolicy } from '@oldtab/fixtures';
 import type { UpdatePolicy } from '@oldtab/fixtures';
 import pins from '../../../docs/evidence/slice-4/cli-digests.json' with { type: 'json' };
@@ -42,8 +42,6 @@ function regressionSnippet(bundle: EvidenceBundle, repaired: UpdatePolicy, offen
 }
 
 interface ReportOptions {
-  policy: UpdatePolicy;
-  name: Policy;
   caseId?: string;
   pin?: RecordedReport;
   supportingReports?: readonly AuditReport[];
@@ -51,7 +49,10 @@ interface ReportOptions {
   supportingMatch?: boolean;
 }
 
-export async function reportEvidence(contract: AuditContract, report: AuditReport, options: ReportOptions): Promise<ReportEvidence> {
+export async function reportEvidence(contract: AuditContract, report: AuditReport, options: ReportOptions & (
+  | { policy: UpdatePolicy; name: Policy }
+  | { policy: JsonObject; name: 'custom'; snippet: string; scope: 'Custom sandbox' }
+)): Promise<ReportEvidence> {
   const canonical = canonicalize(report);
   const digest = await sha256(report);
   const common = { policy: options.name, report, digest, canonical };
@@ -69,12 +70,12 @@ export async function reportEvidence(contract: AuditContract, report: AuditRepor
       bundle: canonicalize(bundle),
       bundleSha256: bundle.bundleSha256,
       fileSha256: await sha256(bundle),
-      snippet: regressionSnippet(bundle, options.name === 'repaired' ? options.policy : referencePolicy, options.name),
+      snippet: options.name === 'custom' ? options.snippet : regressionSnippet(bundle, options.name === 'repaired' ? options.policy : referencePolicy, options.name),
       recorded: options.pin ? { ...options.pin, revision: pins.fixtureRevision } : null,
       parity,
       witnessCount: bundle.manifest.witnessSha256.length,
       proposalCount: bundle.manifest.proposalSha256.length,
-      scope: options.caseId === undefined ? 'Frozen suite' : 'Custom one-case replay',
+      scope: options.name === 'custom' ? options.scope : options.caseId === undefined ? 'Frozen suite' : 'Custom one-case replay',
     },
   };
 }

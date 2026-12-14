@@ -42,6 +42,7 @@ At review, Slice 4 completes the four-view production workbench and verifies can
 | Slice 4 implementation | unavailable | unavailable (medium requested) | Used ECC TDD for bundle digests, mismatch and incomplete states, browser export, and the two-click flow. | Input `0609ba1`, RED `34e4d42`, output this implementation commit. Usage unavailable. |
 | UI craft pass | `gpt-6.3-astra` | medium requested, effective effort unavailable | Refined all four views while preserving worker verification and the existing accessibility contracts. The two-click Unicode loss appeared above the fold at 1280 × 800. A mobile check confirmed that the canonical viewer bytes matched the download digest. | Input `9223a05`, output this UI commit. Windows Node 24.21.0, `npm run verify` exited 0 with typecheck, production build, 48 Node and 22 desktop/mobile Chromium tests passing. Usage unavailable. |
 | Pre-CI release audit | unavailable | high requested, effective setting unavailable | Applied the installed ECC code-reviewer and security-reviewer workflows to the changes from `4bf7dee` through `b04c48b`. Added permanent Node and production-browser regressions. | Input `b04c48b`, output the commit introducing the pre-CI verdict in Section 7. Usage unavailable. |
+| Custom Sandbox and studio craft | `gpt-6.2-sol` | medium requested, effective effort unavailable | Added offline custom-schema verification, portable evidence and reduced-motion interaction refinements. | Input `59e5b74`, output the commit introducing the Custom Sandbox entry in Section 6. Usage unavailable. |
 
 For new entries include command or chat reference, input/output commits, effective configuration, measured usage when available, and a short outcome. Use “unavailable” for metadata the runtime did not expose.
 
@@ -100,6 +101,14 @@ Slice 4 generates the selected canonical envelope in a browser worker. The manif
 | Accepted CLI and browser report | `96d7c89eab5911dfbc1b52ee556092a9afee69a7c3536c8cb4c57b481dbf3b33` |
 
 The `/oldtab/` build ships local Geist and IBM Plex Mono files and a `.nojekyll` marker. Playwright runs the production assets at 1440 × 900 and 390 × 844. The judge-flow test also uses a 1280 × 800 desktop viewport and checks the textarea, legacy save button, and loss result above the fold. Linux CI, the published URL, and the deployed source revision are pending.
+
+### Custom Sandbox and studio craft
+
+The fifth workbench view runs the public core verifier in a local browser worker with no API keys or backend. The editable inputs are a stored JSON object, a legacy payload, optional synthesized enum defaults, and an optional v2 empty-string or null clear at a JSON Pointer. The Sandbox models four update behaviors and treats arrays as whole values. Its canonical report, SHA-256, Node test and Vault handoff all derive from the same execution. The Sandbox models storage behavior from user input and performs no network requests to a user's API.
+
+The design pass applies the Blueprint Vellum Night palette and shared hairlines. Strike and replacement, bounded summary counter motion, pointer-origin ink fill and pressed mode feedback use CSS transforms and opacity with reduced-motion support.
+
+On Windows with Node v24.21.0, `npm run verify` exited 0. Typecheck and the production build passed with 61 Node tests and 32 Chromium tests (16 desktop and 16 mobile). Under `/oldtab/`, the new tests use 1280 × 800 and 360 × 800 viewports and independently hash downloaded custom report bytes in Node. They execute the generated Node snippet, verify Vault parity with the custom run, check invalid JSON and both deliberate clear values, and enforce zero horizontal overflow, third-party requests and browser errors. [Production Sandbox tests](../tests/e2e/specs/sandbox.spec.mjs)
 
 ## 7. Review findings and resolutions
 
