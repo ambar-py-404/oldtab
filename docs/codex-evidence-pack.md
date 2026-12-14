@@ -1,6 +1,6 @@
 # Old Tab · Codex Evidence Pack
 
-**Build with Codex Challenge · Release assembly · December 2026**
+**Build with Codex Challenge · Hosted release · December 2026**
 
 A merchant updates an order from yesterday’s browser tab. The server returns HTTP 200 while erasing a delivery note the old client never saw. Old Tab turns that invisible compatibility regression into a replayable witness and checks a repair against the same independent contract.
 
@@ -8,12 +8,12 @@ A merchant updates an order from yesterday’s browser tab. The server returns H
 
 | Source | Count | Input | Cached input | Output | Reasoning | Total |
 |---|---|---|---|---|---|---|
-| Desktop chats | 2 chats / 24 recorded turns | 55,859,159 | 53,598,848 | 253,487 | 51,594 | 56,112,646 |
-| Linked or project-scoped automated threads | 16 threads / 179 recorded turns | 18,608,737 | 17,410,432 | 41,404 | 10,171 | 18,650,141 |
+| Desktop chats | 2 chats / 25 recorded turns | 60,698,245 | 58,143,488 | 260,663 | 52,548 | 60,958,908 |
+| Linked or project-scoped automated threads | 16 threads / 192 recorded turns | 20,855,859 | 18,904,960 | 42,470 | 10,347 | 20,898,329 |
 | Headless repair capture | 1 proposal | 27,343 | 0 | 139 | 0 | 27,482 |
-| Project observed total | All three sources | 74,495,239 | 71,009,280 | 295,030 | 61,765 | 74,790,269 |
+| Project observed total | All three sources | 81,581,447 | 77,048,448 | 303,272 | 62,895 | 81,884,719 |
 
-The Desktop rollouts contain **23 public user messages** and **71 visible assistant responses and updates** across these turns. The summed Desktop rollout spans cover **28:27:38** including idle time inside each segment. The export snapshot ends at **2026-12-14 11:16:20 UTC**. The final assembly turn was in progress and its token counters are a point-in-time measurement.
+The Desktop rollouts contain **24 public user messages** and **74 visible assistant responses and updates** across these turns. The summed recorded Desktop turn spans cover **02:34:24**, excluding gaps between turns. The export snapshot ends at **2026-12-14 14:29:00 UTC**. The evidence refresh was in progress at export. Its counters are a point-in-time measurement. Hosted GitHub review usage is unavailable in the local logs and is outside the observed token total.
 
 The release verification passed **93 tests** on Windows with Node v24.21.0 (61 Node, 16 desktop Chromium and 16 mobile Chromium). A prior coverage run over the compiled core, fixtures and CLI measured **97.16% lines, 88.46% branches and 97.20% functions**. The later Sandbox and recorder commits changed the browser surface and tooling.
 
@@ -97,7 +97,7 @@ The repair tests use the same valid proposal padded to 65,536 and 65,537 bytes. 
 
 **Pre-CI verdict · approved on Windows.** All four findings have regression coverage. On Node v24.21.0, `npm run verify` exited 0 with typecheck, the production build, 61 Node tests and 30 Chromium tests (15 desktop, 15 mobile). All four views passed the keyboard, viewport and network/error checks. On the first full run the mobile six-scope parity test exceeded its 30-second budget during concurrent audit work. The standalone full run passed that test in 21.7 seconds with the same assertions, timeout and zero automatic retries.
 
-The compiled core, fixtures and CLI coverage gate exited 0 at 97.16% lines, 88.46% branches and 97.20% functions. The browser run supplies behavioral coverage separately. `npm audit --audit-level=high` reported zero known dependency vulnerabilities. ECC security lint scanned 35 files and flagged computed property access, variable filesystem paths, the sticky JSON tokenizer and public token comparisons. Review found no additional actionable P0–P2 issue from those warnings. Linux CI, a deployed-revision check and the public Pages smoke test remain release gates.
+The compiled core, fixtures and CLI coverage gate exited 0 at 97.16% lines, 88.46% branches and 97.20% functions. The browser run supplies behavioral coverage separately. `npm audit --audit-level=high` reported zero known dependency vulnerabilities. ECC security lint scanned 35 files and flagged computed property access, variable filesystem paths, the sticky JSON tokenizer and public token comparisons. Review found no additional actionable P0–P2 issue from those warnings. The hosted release now has successful Ubuntu and Windows jobs and a Pages revision check. See Ship for the recorded release evidence.
 
 | Follow-up finding | Resolution | Commit |
 |---|---|---|
@@ -105,15 +105,21 @@ The compiled core, fixtures and CLI coverage gate exited 0 at 97.16% lines, 88.4
 | Initial P1 #1–4 and P2 #5–10 | RED checkpoint plus all ten engineering fixes summarized above. | 217015a → 9223a05 |
 | Final 1 P1 and 3 P2 | Concurrent worker results, oracle classification, full manifest pins and CLI IPC. | 59e5b74 |
 
+### Hosted Codex review
+
+The GitHub Codex connector reviewed Pull Request #1 at `f72236904d` and replied “Didn’t find any major issues. Chef’s kiss.” The PR’s hosted CI run also passed. GitHub reported the PR as open at the evidence cutoff on December 14, 2026, at 19:58 IST. The deployed release comes from `main` at `ed2bab4`. [PR #1](https://github.com/ambar-py-404/oldtab/pull/1) · [Codex review receipt](https://github.com/ambar-py-404/oldtab/pull/1#issuecomment-7702042331) · [PR CI run](https://github.com/ambar-py-404/oldtab/actions/runs/49288409897) · [Review screenshot](evidence/17-github-pr-codex-review.png.png)
+
 ## 6. Document
 
 Read the [release README](../README.md), [specification](../SPEC.md) and [contributor rules](../AGENTS.md). This pack preserves project-attributed summaries and observed metadata. A privacy crop removes Desktop sidebars, other windows and host chrome from the screenshots. Original captures remain local in ignored artifact storage.
 
 ## 7. Ship
 
-The locally verified release is runnable using Node 24 and the Vite production preview. The Pages workflow builds and checks the `/oldtab/` artifact, records the deployed source revision and publishes it through official GitHub Actions. A GitHub remote, the first hosted CI run and a public Pages smoke check are pending. [Pages workflow](../.github/workflows/pages.yml) · [GitHub Pages publishing setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+Old Tab is published on GitHub and GitHub Pages. The production workbench returned HTTP 200, referenced assets under `/oldtab/`, and reported revision `ed2bab43260df612d36a5c7409799b83af70e6ff` in its revision marker. The Pages workflow succeeded on that same commit. [Repository](https://github.com/ambar-py-404/oldtab) · [Live workbench](https://ambar-py-404.github.io/oldtab/) · [Deployed revision](https://ambar-py-404.github.io/oldtab/revision.txt) · [Pages deployment](https://github.com/ambar-py-404/oldtab/actions/runs/49283077490)
 
-The demo recorder produced a 67.04-second, 13,747,923-byte WebM with zero page or console errors. The recording is a local ignored artifact and can be regenerated using the committed recorder. [Recorder](../scripts/record-demo.mjs)
+Both Node 24 verification jobs succeeded on the published revision. [Main CI run](https://github.com/ambar-py-404/oldtab/actions/runs/49283077621) · [Ubuntu job](https://github.com/ambar-py-404/oldtab/actions/runs/49283077621/job/151630627799) · [Windows job](https://github.com/ambar-py-404/oldtab/actions/runs/49283077621/job/151630627219) · [Hosted CI and Pages screenshot](evidence/16-hosted-ci-and-pages-green.png)
+
+The five-view Playwright walkthrough runs for 67.04 seconds at 1280 × 800 and recorded zero page or console errors. The local source is reproducible with the committed recorder. [YouTube walkthrough](https://youtu.be/C-At9asWuZU) · [Recorder](../scripts/record-demo.mjs)
 
 ## 8. Automate
 
@@ -126,8 +132,8 @@ All timestamps below are UTC, matching the recorded rollouts. Inclusive chat spa
 
 | Chat ID | First and last recorded event | Elapsed | Turns | Input | Cached input | Output | Reasoning | Total |
 |---|---|---|---|---|---|---|---|---|
-| 01a25ad5-533e-74f2-8c2d-b2aec614792b | 2026-12-09 12:44:24 – 2026-12-09 14:36:31 | 01:52:07 | 7 | 1,717,960 | 1,379,584 | 18,989 | 2,868 | 1,736,949 |
-| 01a25b53-b6d7-7d03-815d-123762127071 | 2026-12-09 15:02:25 – 2026-12-14 11:16:20 | 116:13:54 | 17 | 54,141,199 | 52,219,264 | 234,498 | 48,726 | 54,375,697 |
+| 01a25ad5-533e-74f2-8c2d-b2aec614792b | 2026-12-09 12:44:24 – 2026-12-14 11:22:03 | 118:37:38 | 7 | 1,717,960 | 1,379,584 | 18,989 | 2,868 | 1,736,949 |
+| 01a25b53-b6d7-7d03-815d-123762127071 | 2026-12-09 15:02:25 – 2026-12-14 14:29:00 | 119:26:35 | 18 | 58,980,285 | 56,763,904 | 241,674 | 49,680 | 59,221,959 |
 
 ### Supporting Codex threads
 
@@ -151,7 +157,7 @@ Research and reviewer threads linked to a selected chat, plus automated approval
 | 01a26fff-5bce-7b10-ba0e-909623a3a506 | Automatic approval review | 2026-12-13 15:24:27 – 2026-12-13 15:25:40 | 00:01:12 | 4 | 114,388 | 72,960 | 360 | 175 | 114,748 |
 | 01a26fff-9c11-7981-9aaf-8f013be97197 | Automatic approval review | 2026-12-13 15:24:50 – 2026-12-13 15:25:07 | 00:00:17 | 2 | 67,081 | 35,456 | 300 | 165 | 67,381 |
 | 01a273d7-d34a-7080-9971-40c1fb9b7b32 | Automatic approval review | 2026-12-14 09:17:41 – 2026-12-14 09:39:41 | 00:21:59 | 15 | 823,811 | 737,536 | 1,548 | 646 | 825,359 |
-| 01a27411-52e5-7710-b7fe-2e72b3aee0b7 | Automatic approval review | 2026-12-14 10:20:25 – 2026-12-14 11:16:20 | 00:55:54 | 26 | 2,406,833 | 2,251,648 | 2,732 | 986 | 2,409,565 |
+| 01a27411-52e5-7710-b7fe-2e72b3aee0b7 | Automatic approval review | 2026-12-14 10:20:25 – 2026-12-14 14:29:00 | 04:08:35 | 39 | 4,653,955 | 3,746,176 | 3,798 | 1,162 | 4,657,753 |
 
 ### Discovery, planning and contract lock
 
@@ -248,7 +254,7 @@ Recorded tool calls by name · exec.
 #### 2026-12-09 14:32:33 UTC · gpt-6.2-astra / high
 
 
-Turn ID 01a25b38-69e5-7041-9609-c22c840df3b2. Last recorded event 2026-12-09 14:36:31 UTC. Elapsed 00:03:57.
+Turn ID 01a25b38-69e5-7041-9609-c22c840df3b2. Last recorded event 2026-12-14 11:22:03 UTC. Elapsed 116:49:29.
 
 | Input | Cached input | Output | Reasoning | Total |
 |---|---|---|---|---|
@@ -534,17 +540,33 @@ Recorded tool calls by name · exec.
 #### 2026-12-14 11:07:06 UTC · gpt-6.2-sol / high
 
 
-Turn ID 01a2743c-19a6-78d3-bfb1-3bfbb4fb5df5. Last recorded event 2026-12-14 11:16:20 UTC. Elapsed 00:09:14.
+Turn ID 01a2743c-19a6-78d3-bfb1-3bfbb4fb5df5. Last recorded event 2026-12-14 14:26:05 UTC. Elapsed 03:18:59.
 
 | Input | Cached input | Output | Reasoning | Total |
 |---|---|---|---|---|
-| 4,984,668 | 4,742,912 | 19,651 | 2,103 | 5,004,319 |
+| 7,776,492 | 7,523,328 | 22,767 | 2,543 | 7,799,259 |
 - 11:07:06 UTC · User · Request privacy-scoped authentic telemetry, one PDF, CI and Pages workflows, release README and a main commit.
 - 11:07:11 UTC · Assistant update · Start scoped telemetry extraction and adopt the PDF workflow.
-- 11:09:13 UTC · Assistant update · Reported progress assembling project telemetry, screenshots and release artifacts.
-- 11:15:58 UTC · Assistant update · Reported progress assembling project telemetry, screenshots and release artifacts.
+- 11:09:13 UTC · Assistant update · Find the discovery and implementation rollouts under two chat IDs and identify private material in the screenshot chrome.
+- 11:15:58 UTC · Assistant update · Report the passing 93-test gate and finish screenshot, PDF and privacy checks.
+- 11:18:29 UTC · Assistant response · Report release assembly at 1e4f0ae, the 2.90 MB PDF, verified local tests and hosted release still pending at that point.
 
 Recorded tool calls by name · exec. Recorded skill or workflow references · pdf.
+
+
+#### 2026-12-14 14:26:05 UTC · gpt-6.2-sol / high
+
+
+Turn ID 01a274f2-491e-75f1-8995-9e367e6e3a7b. Last recorded event 2026-12-14 14:29:00 UTC. Elapsed 00:02:54.
+
+| Input | Cached input | Output | Reasoning | Total |
+|---|---|---|---|---|
+| 2,047,262 | 1,764,224 | 4,060 | 514 | 2,051,322 |
+- 14:26:06 UTC · User · Request a final evidence refresh for hosted CI, Pages, the YouTube walkthrough and the Codex GitHub review, followed by a documentation-only commit.
+- 14:26:13 UTC · Assistant update · Begin release verification, telemetry refresh, screenshot review and PDF export.
+- 14:27:11 UTC · Assistant update · Confirm live hosting, video and green CI. Distinguish the verified Codex review from the open PR state and crop the new screenshots for privacy.
+
+Recorded tool calls by name · exec.
 
 
 #### Linked reviewer or research agent · 01a25ad6-059a-7751-9f61-54952d1ff1f1
@@ -852,11 +874,24 @@ codex-auto-review / low. Context and usage are from the recorded agent turns.
 | 2026-12-14 11:14:55 – 11:15:24 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 138,821 | 136,192 | 81 | 17 | 138,902 |
 | 2026-12-14 11:15:24 – 11:15:49 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 141,092 | 138,624 | 81 | 19 | 141,173 |
 | 2026-12-14 11:15:49 – 11:16:16 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 144,156 | 140,928 | 88 | 23 | 144,244 |
-| 2026-12-14 11:16:16 – 11:16:20 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 150,655 | 144,000 | 94 | 24 | 150,749 |
+| 2026-12-14 11:16:16 – 11:16:33 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 150,655 | 144,000 | 94 | 24 | 150,749 |
+| 2026-12-14 11:16:33 – 11:16:48 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 155,105 | 150,528 | 84 | 20 | 155,189 |
+| 2026-12-14 11:16:48 – 11:17:21 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 156,922 | 154,880 | 71 | 6 | 156,993 |
+| 2026-12-14 11:17:21 – 11:17:37 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 161,188 | 156,800 | 86 | 16 | 161,274 |
+| 2026-12-14 11:17:37 – 11:17:44 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 163,133 | 161,024 | 75 | 12 | 163,208 |
+| 2026-12-14 11:17:44 – 11:17:55 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 164,696 | 162,944 | 69 | 6 | 164,765 |
+| 2026-12-14 11:17:55 – 11:18:14 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 167,247 | 164,480 | 84 | 10 | 167,331 |
+| 2026-12-14 11:18:14 – 14:26:33 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 169,686 | 167,040 | 94 | 16 | 169,780 |
+| 2026-12-14 14:26:33 – 14:26:56 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 175,736 | 0 | 104 | 30 | 175,840 |
+| 2026-12-14 14:26:56 – 14:27:21 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 178,743 | 0 | 84 | 17 | 178,827 |
+| 2026-12-14 14:27:21 – 14:27:52 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 181,054 | 0 | 72 | 6 | 181,126 |
+| 2026-12-14 14:27:52 – 14:28:13 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 187,534 | 0 | 83 | 15 | 187,617 |
+| 2026-12-14 14:28:13 – 14:28:54 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 189,675 | 187,392 | 82 | 15 | 189,757 |
+| 2026-12-14 14:28:54 – 14:29:00 | codex-auto-review / low. Approval request evaluated. Decision allow. No tool calls logged | 196,403 | 189,440 | 78 | 7 | 196,481 |
 
 ## Screenshot gallery
 
-The 17 project screenshots below are authentic Desktop and product captures. Captions identify the phase shown.
+The 19 screenshots below capture the project’s Desktop work, product and hosted release. The two new images crop browser tabs and desktop chrome.
 
 ![55 · Discovery prompt and version-skew problem](evidence/Screenshot%20%2855%29.png)
 ![56 · Discovery comparison and rubric reasoning](evidence/Screenshot%20%2856%29.png)
@@ -875,6 +910,9 @@ The 17 project screenshots below are authentic Desktop and product captures. Cap
 ![77 · Unseen Fintech audit and replay](evidence/Screenshot%20%2877%29.png)
 ![78 · Fintech counterexamples and replay controls](evidence/Screenshot%20%2878%29.png)
 ![79 · Production demo recorder output](evidence/Screenshot%20%2879%29.png)
+
+![Hosted Actions results · CI and GitHub Pages passed](evidence/16-hosted-ci-and-pages-green.png)
+![GitHub PR #1 · Codex review of f72236904d](evidence/17-github-pr-codex-review.png.png)
 
 ## Evidence files
 
