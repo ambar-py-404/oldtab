@@ -1,17 +1,49 @@
 # Old Tab
 
-**A save can return 200 OK and still erase the customer’s delivery instructions.** Old Tab will let you type an instruction in today’s tab, change the recipient from yesterday’s tab, and inspect the request that erased your words.
+**A save can return 200 OK and still erase your delivery instructions.** In the first 15 seconds, type and save a note in Today’s Tab, then save from Yesterday’s Tab. Inspect the vanished note and replay the same request with the repair.
 
-## What the verifier checks
+## Live Demo
 
-Old Tab exercises a team’s actual serializer and update handler against a declared set of records and edits. The contract checks both the intended change and the values that should survive it. Order and Billing Profile examples cover omitted fields, partial nested writes, stale defaults and intentional clears. Each failure yields a replayable witness with the original request, status, before/after storage and SHA-256 digest.
+The public GitHub Pages URL is pending the first deployment. The Pages workflow publishes the production app under `/oldtab/` when GitHub Actions is selected as the repository’s Pages source.
 
-## Project status
+| View | What to try |
+|---|---|
+| Live Skew Lab | Reproduce silent data loss using your own delivery instruction. |
+| Failure Matrix | Compare baseline, naive and verified policies across Order and Billing Profile. |
+| CEGIS Repair Studio | Inspect the verified Codex proposal and the separately labeled scripted negative control. |
+| Custom Sandbox | Paste your own JSON and test update behavior in a local browser worker. |
+| Evidence Vault | Compare CLI and browser digests, download canonical evidence and copy a runnable Node test. |
 
-The repository is at specification review. The next slice introduces the npm workspace. The planned workbench includes the Live Skew Lab, Failure Matrix, CEGIS Repair Studio and Evidence Vault. Release acceptance requires the browser and Node CLI to produce identical canonical evidence.
+## Run locally
 
-## Read the project
+Use Node 24 and npm. The release gate runs 93 tests across Node (61), Chromium desktop (16) and Chromium mobile (16).
 
-- [Specification and worked examples](SPEC.md)
-- [Contributor rules and verification commands](AGENTS.md)
-- [Codex evidence pack and release status](docs/codex-evidence-pack.md)
+```sh
+npm ci
+npx playwright install chromium
+npm run build
+npm run verify
+npm run preview --workspace @oldtab/demo
+```
+
+Open [the local production workbench](http://127.0.0.1:4173/oldtab/). On Linux CI, install Chromium with `npx playwright install --with-deps chromium`. Record the five-view walkthrough with `node scripts/record-demo.mjs` after building. The video appears at `artifacts/oldtab-demo.webm`.
+
+## CLI
+
+Build first from the repository root. Audit and replay accept custom adapters that implement the public verifier interface. Automated repair targets the pinned Order and Billing Profile policy and uses a locally authenticated Codex CLI. The browser and CI use zero AI API keys. CI replays captured proposals offline.
+
+```sh
+node packages/cli/bin/oldtab.mjs audit --adapter packages/fixtures/dist/baseline.js --contract packages/fixtures/src/order-contract.json --format json
+node packages/cli/bin/oldtab.mjs replay --adapter packages/fixtures/dist/repaired.js --contract packages/fixtures/src/order-contract.json --case Order-omit --format json
+node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {canonicalize} from '@oldtab/core'; import {bundledSuite} from '@oldtab/fixtures'; writeFileSync('bundled-contract.json', canonicalize(bundledSuite))"
+node packages/cli/bin/oldtab.mjs repair --adapter packages/fixtures/dist/baseline.js --contract bundled-contract.json --out repair-run
+```
+
+Use a new output directory for each repair. Exit code `0` means pass, `1` means a completed failure or an exhausted repair loop, and `2` means an input or execution error.
+
+## Project documents
+
+- [Specification and independent worked examples](SPEC.md)
+- [Contributor rules and verification](AGENTS.md)
+- [Codex Evidence Pack](docs/codex-evidence-pack.md)
+- [Download the single-file submission PDF](docs/OldTab-Codex-Evidence-Pack.pdf)
